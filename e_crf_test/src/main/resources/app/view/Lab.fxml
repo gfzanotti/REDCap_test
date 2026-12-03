@@ -18,7 +18,7 @@
 
     <children>
 
-        <GridPane hgap="20" vgap="15">
+        <GridPane hgap="50" vgap="15">
         
 	        <columnConstraints>
 		        <ColumnConstraints hgrow="ALWAYS" />
@@ -58,19 +58,19 @@
 					   
 				<ComboBox fx:id="comboSceltaProgetto"
                           prefWidth="300"
-                          GridPane.rowIndex="9" GridPane.columnIndex="0" />
+                          GridPane.rowIndex="6" GridPane.columnIndex="0" />
                 <Label text="che tipo di progetto vuoi fare?"
-                       GridPane.rowIndex="9" GridPane.columnIndex="1" />
+                       GridPane.rowIndex="6" GridPane.columnIndex="1" />
 
             </children>
 
         </GridPane>
         <!-- AREA DI OUTPUT RISULTATI -->
         <TextArea fx:id="outputArea"
-                  prefWidth="800"
-                  prefHeight="300"
+                  prefWidth="900"
+                  prefHeight="350"
                   wrapText="true"
-                  style="-fx-font-family: Consolas; -fx-font-size: 14px;" />
+                  style="-fx-font-family: Consolas; -fx-font-size: 15px;" />
 
     </children>
 

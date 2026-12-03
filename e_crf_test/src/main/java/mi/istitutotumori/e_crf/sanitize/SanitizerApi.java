@@ -13,14 +13,14 @@ import com.fasterxml.jackson.databind.node.TextNode;
 
 import mi.istitutotumori.tracing.ExcludeTrace;
 
-@ExcludeTrace(reason = "NON utile")
+@ExcludeTrace(reason = "NON utile")	
 public interface SanitizerApi {
-
+	
 	static final ObjectMapper mapper = new ObjectMapper();
 
+	
 	static String cleanString(String input) {
-		if (input == null || input.isBlank())
-			return null;
+		if (input == null || input.isBlank()) return null;
 
 		// 1. sostituisci NBSP con spazio normale
 		input = input.replace("\u00A0", " ");
@@ -34,18 +34,27 @@ public interface SanitizerApi {
 		return input;
 	}
 
+
 	public static String sanitizeAccenti(String json) {
-		if (json == null)
-			return null;
+		if (json == null) return null;
 
 		// Sostituisce i caratteri problematici con entità HTML
-		json = json.replace("è", "&egrave;").replace("é", "&eacute;").replace("à", "&agrave;").replace("ì", "&igrave;")
-				.replace("ò", "&ograve;").replace("ù", "&ugrave;").replace("È", "&Egrave;").replace("É", "&Eacute;")
-				.replace("À", "&Agrave;").replace("Ì", "&Igrave;").replace("Ò", "&Ograve;").replace("Ù", "&Ugrave;");
+		json = json.replace("è", "&egrave;")
+				.replace("é", "&eacute;")
+				.replace("à", "&agrave;")
+				.replace("ì", "&igrave;")
+				.replace("ò", "&ograve;")
+				.replace("ù", "&ugrave;")
+				.replace("È", "&Egrave;")
+				.replace("É", "&Eacute;")
+				.replace("À", "&Agrave;")
+				.replace("Ì", "&Igrave;")
+				.replace("Ò", "&Ograve;")
+				.replace("Ù", "&Ugrave;");
 
 		return json;
 	}
-
+	
 	public static JsonNode sanitizeForRedcap(JsonNode node) {
 		if (node == null || node.isNull()) {
 			return NullNode.getInstance();
@@ -53,7 +62,9 @@ public interface SanitizerApi {
 
 		if (node.isObject()) {
 			ObjectNode cleanObj = mapper.createObjectNode();
-			node.fields().forEachRemaining(entry -> cleanObj.set(entry.getKey(), sanitizeForRedcap(entry.getValue())));
+			node.fields().forEachRemaining(entry -> 
+			cleanObj.set(entry.getKey(), sanitizeForRedcap(entry.getValue()))
+					);
 			return cleanObj;
 		}
 
@@ -69,11 +80,11 @@ public interface SanitizerApi {
 
 		return node; // numeri, boolean, ecc. non richiedono pulizia
 	}
-
+	
 	/*
 	 * Metodo che estrae i campi con valore "1" da un oggetto JsonNode
 	 */
-	@ExcludeTrace(reason = "NON utile")
+	@ExcludeTrace(reason = "NON utile")	
 	public static List<String> extractFieldsWithValueOne(JsonNode recordJson) {
 		List<String> result = new ArrayList<>();
 

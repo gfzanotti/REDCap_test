@@ -7,7 +7,7 @@
 
 	<groupId>mi.istitutotumori</groupId>
 	<artifactId>e_crf</artifactId>
-	<version>1.1.1</version>
+	<version>2.1.X</version>
 	<name>e_crf</name>
 
 	<properties>
@@ -15,11 +15,18 @@
 		<java.version>17</java.version>
 		<maven.compiler.source>17</maven.compiler.source>
 		<maven.compiler.target>17</maven.compiler.target>
+		<maven.compiler.encoding>UTF-8</maven.compiler.encoding>
 		<!-- <javafx.version>17.0.17</javafx.version> -->
 		<javafx.version>17.0.17</javafx.version>
 		<maven.compiler.release>${java.version}</maven.compiler.release>
 		<javaparser.version>3.25.7</javaparser.version>
 		<javafx.platform>win</javafx.platform>
+
+		<!-- JDK "pulito" (senza caratteri speciali nel path, es. "&") usato da Surefire per il
+		     forking dei test e dal plugin Javadoc su Windows. Sovrascrivibile con
+		     -Dsurefire.jvm.home=... se il percorso non esiste in un altro ambiente/macchina. -->
+		<surefire.jvm.home>C:/Program Files/Java/jdk-17.0.20</surefire.jvm.home>
+		<surefire.jvm>${surefire.jvm.home}/bin/java.exe</surefire.jvm>
 
 		<maven.project.sourceRoots.warningsDisabled>true</maven.project.sourceRoots.warningsDisabled>
 
@@ -62,26 +69,67 @@
 			<scope>test</scope>
 		</dependency>
 
+		<!-- JUnit Platform Launcher: necessario al runner "JUnit 5" di Eclipse per scoprire ed
+		     eseguire i test. La versione è gestita dal junit-bom (5.11.0) in dependencyManagement,
+		     quindi resta allineata a junit-jupiter-engine. -->
+		<dependency>
+			<groupId>org.junit.platform</groupId>
+			<artifactId>junit-platform-launcher</artifactId>
+			<scope>test</scope>
+		</dependency>
+
 		<!-- JavaFX (Windows) -->
+		<!-- Il classifier "${javafx.platform}" (win) è FONDAMENTALE per includere le librerie
+		     native (.dll) direttamente nel fat-jar creato dallo shade-plugin: senza di esso
+		     Maven risolve l'artifact "no-classifier" che NON garantisce la presenza delle
+		     native per la piattaforma corrente, producendo un jar che fallisce a runtime
+		     con NoClassDefFoundError/UnsatisfiedLinkError su macchine senza JavaFX SDK installato.
+		     NOTA: ogni modulo JavaFX con classifier dipende a sua volta (in modo transitivo) dagli
+		     altri moduli JavaFX SENZA classifier (variante "no-classifier" pubblicata su Maven
+		     Central): per evitare che finiscano ENTRAMBE le varianti (con/senza classifier) nel
+		     fat-jar (duplicati, jar più pesante, rischio di classpath sbagliato), escludiamo
+		     esplicitamente le varianti "no-classifier" transitive da ciascun modulo. -->
 		<dependency>
 			<groupId>org.openjfx</groupId>
 			<artifactId>javafx-controls</artifactId>
 			<version>${javafx.version}</version>
-			<!-- <exclusions>
+			<classifier>${javafx.platform}</classifier>
+			<exclusions>
 				<exclusion>
 					<groupId>org.openjfx</groupId>
-					<artifactId>javafx</artifactId>
+					<artifactId>javafx-base</artifactId>
 				</exclusion>
-			</exclusions>-->
+				<exclusion>
+					<groupId>org.openjfx</groupId>
+					<artifactId>javafx-graphics</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 		<dependency>
 			<groupId>org.openjfx</groupId>
 			<artifactId>javafx-web</artifactId>
 			<version>${javafx.version}</version>
+			<classifier>${javafx.platform}</classifier>
 			<exclusions>
 				<exclusion>
 					<groupId>org.openjfx</groupId>
 					<artifactId>javafx</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>org.openjfx</groupId>
+					<artifactId>javafx-base</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>org.openjfx</groupId>
+					<artifactId>javafx-graphics</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>org.openjfx</groupId>
+					<artifactId>javafx-controls</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>org.openjfx</groupId>
+					<artifactId>javafx-media</artifactId>
 				</exclusion>
 			</exclusions>
 		</dependency>
@@ -90,10 +138,60 @@
 			<groupId>org.openjfx</groupId>
 			<artifactId>javafx-fxml</artifactId>
 			<version>${javafx.version}</version>
+			<classifier>${javafx.platform}</classifier>
 			<exclusions>
 				<exclusion>
 					<groupId>org.openjfx</groupId>
 					<artifactId>javafx</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>org.openjfx</groupId>
+					<artifactId>javafx-base</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>org.openjfx</groupId>
+					<artifactId>javafx-graphics</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>org.openjfx</groupId>
+					<artifactId>javafx-controls</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+		<dependency>
+			<groupId>org.openjfx</groupId>
+			<artifactId>javafx-base</artifactId>
+			<version>${javafx.version}</version>
+			<classifier>${javafx.platform}</classifier>
+		</dependency>
+		<dependency>
+			<groupId>org.openjfx</groupId>
+			<artifactId>javafx-graphics</artifactId>
+			<version>${javafx.version}</version>
+			<classifier>${javafx.platform}</classifier>
+			<exclusions>
+				<exclusion>
+					<groupId>org.openjfx</groupId>
+					<artifactId>javafx-base</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+		<!-- javafx-media: serializzato come classifier "win" ed usato transitivamente da javafx-web
+		     (per audio/video nelle pagine HTML caricate in WebView); dichiarato esplicitamente per
+		     poter escludere, anche qui, la variante "no-classifier". -->
+		<dependency>
+			<groupId>org.openjfx</groupId>
+			<artifactId>javafx-media</artifactId>
+			<version>${javafx.version}</version>
+			<classifier>${javafx.platform}</classifier>
+			<exclusions>
+				<exclusion>
+					<groupId>org.openjfx</groupId>
+					<artifactId>javafx-base</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>org.openjfx</groupId>
+					<artifactId>javafx-graphics</artifactId>
 				</exclusion>
 			</exclusions>
 		</dependency>
@@ -105,21 +203,8 @@
 	    </dependency>
 
 
-		<!--
-	
-	        <dependency>
-	            <groupId>org.openjfx</groupId>
-	            <artifactId>javafx-graphics</artifactId>
-	            <version>${javafx.version}</version>
-	            <classifier>win</classifier>
-	        </dependency>
-	        <dependency>
-	            <groupId>org.openjfx</groupId>
-	            <artifactId>javafx-base</artifactId>
-	            <version>${javafx.version}</version>
-	            <classifier>win</classifier>
-	        </dependency>
-	        -->
+		<!-- Precedente dichiarazione ridondante di javafx-graphics/javafx-base rimossa:
+		     ora sono dichiarate esplicitamente sopra con il classifier corretto. -->
 
 		<!-- Logging -->
 		<dependency>
@@ -173,6 +258,13 @@
 			<artifactId>okio</artifactId>
 			<version>3.16.0</version>
 		</dependency>
+		
+		<!-- SnakeYAML -->
+		<dependency>
+		    <groupId>org.yaml</groupId>
+		    <artifactId>snakeyaml</artifactId>
+		    <version>2.7</version>
+		</dependency>
 
 		<!--<dependency>
 	        	<groupId>mi.istitutotumori</groupId>
@@ -217,7 +309,31 @@
 				</configuration>
 			</plugin>
 
-			<!-- Shade plugin per creare jar eseguibile -->
+			<!-- Surefire: versione moderna necessaria per eseguire i test JUnit 5 (Jupiter).
+			     Esecuzione parallela delle classi di test per velocizzare la suite (vedi anche
+			     src/test/resources/junit-platform.properties per il parallelismo a livello JUnit5).
+			     NOTA: il JRE "embedded" di Eclipse può trovarsi in un percorso contenente il
+			     carattere "&" (es. "...\JAVA&Eclipse\..."), che rompe il fork del processo da
+			     parte di Surefire su Windows/cmd.exe. Se disponibile, usiamo quindi un JDK 17
+			     "pulito" installato a parte tramite la proprietà "surefire.jvm" (sovrascrivibile
+			     da riga di comando con -Dsurefire.jvm=...); in assenza, forkCount=0 come fallback
+			     sicuro (esegue i test nella stessa JVM di Maven, senza però la strumentazione
+			     JaCoCo via -javaagent sul processo forkato). -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<version>3.2.5</version>
+				<configuration>
+					<jvm>${surefire.jvm}</jvm>
+					<forkCount>1</forkCount>
+					<reuseForks>true</reuseForks>
+					<systemPropertyVariables>
+						<junit.jupiter.execution.parallel.enabled>true</junit.jupiter.execution.parallel.enabled>
+					</systemPropertyVariables>
+				</configuration>
+			</plugin>
+
+			<!-- Shade plugin per creare jar eseguibile (self-contained, con JavaFX incorporato) -->
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-shade-plugin</artifactId>
@@ -229,11 +345,38 @@
 							<goal>shade</goal>
 						</goals>
 						<configuration>
+							<!-- shadedArtifactAttached=false (default) fa sì che lo shade-plugin
+							     SOSTITUISCA l'artifact principale (target/e_crf-2.0.1.jar, altrimenti
+							     prodotto "vuoto"/non eseguibile dal goal jar:jar) invece di aggiungerne
+							     uno separato con classifier "standalone". Risultato: un solo jar in
+							     target, già completo di tutte le dipendenze e del Main-Class corretto,
+							     niente più doppione piccolo e non funzionante da ~pochi byte. -->
+							<!-- aspectjweaver è un superset di aspectjrt: include già tutte le classi
+							     "org.aspectj.lang.*" (Aspect, Pointcut, Around, ProceedingJoinPoint, ecc.)
+							     usate in TraceAspect, più quelle necessarie per il load-time weaving.
+							     aspectjrt resta come dipendenza di compilazione, ma nel fat-jar lo
+							     escludiamo per evitare le 131 classi duplicate (stesso bytecode) tra i
+							     due jar, eliminando il relativo warning dello shade-plugin. -->
+							<artifactSet>
+								<excludes>
+									<exclude>org.aspectj:aspectjrt</exclude>
+								</excludes>
+							</artifactSet>
 							<transformers>
 								<transformer
 									implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-									<mainClass>mi.istitutotumori.app.MainApp</mainClass>
+									<!-- NOTA: puntiamo a Launcher (NON a MainApp) perché MainApp estende
+									     javafx.application.Application: se la Main-Class del manifest
+									     estendesse Application direttamente, "java -jar" si rifiuterebbe
+									     di avviare il programma con l'errore "JavaFX runtime components
+									     are missing" (il nostro jar non è modulare). -->
+									<mainClass>mi.istitutotumori.app.Launcher</mainClass>
 								</transformer>
+								<!-- Unisce correttamente i file META-INF/services di tutte le dipendenze
+								     (es. httpclient, log4j2, jackson) evitando che il merge "ultimo-vince"
+								     ne rompa il funzionamento nel fat-jar. -->
+								<transformer
+									implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer" />
 							</transformers>
 							<filters>
 								<filter>
@@ -242,6 +385,45 @@
 										<exclude>META-INF/*.SF</exclude>
 										<exclude>META-INF/*.DSA</exclude>
 										<exclude>META-INF/*.RSA</exclude>
+										<!-- FONDAMENTALE per JavaFX (in particolare javafx-web/WebView):
+										     i jar di OpenJFX contengono un module-info.class. Se questo
+										     viene incluso nel fat-jar, la JVM prova a trattare parte delle
+										     classi come appartenenti a moduli JPMS "named", con il resto
+										     dell'applicazione nell'"unnamed module": questo causa
+										     java.lang.IllegalAccessError ("module javafx.graphics does not
+										     export com.sun.javafx.sg.prism to unnamed module") non appena
+										     si usa la WebView (es. apertura del manuale). Escludendo
+										     module-info.class, tutte le classi JavaFX vengono invece
+										     eseguite in modo "classico" (classpath, un solo unnamed module),
+										     che è l'unica modalità supportata da un uber-jar non modulare. -->
+										<exclude>**/module-info.class</exclude>
+										<!-- Diverse dipendenze (kotlin-stdlib, okhttp, ecc.) sono jar
+										     "multi-release" con classi aggiuntive in META-INF/versions/9+.
+										     In un uber-jar queste entry duplicate/in conflitto possono
+										     impedire il corretto avvio della JVM (classe non trovata o
+										     bootstrap fallito) perché il manifest finale non dichiara
+										     "Multi-Release: true" in modo coerente. Le escludiamo: per il
+										     nostro target (Java 17 fisso) non servono le varianti per
+										     versioni successive di Java. -->
+										<exclude>META-INF/versions/**</exclude>
+										<!-- Mitigazione warning "overlapping resources" dello shade-plugin:
+										     molte dipendenze (commons-*, log4j, jackson, pdfbox, javafx, ecc.)
+										     includono gli stessi file di metadati (licenze, notice, manifest
+										     di origine, elenco dipendenze). Nel fat-jar ne basta una sola
+										     copia e non hanno alcun effetto a runtime: escluderli elimina la
+										     maggior parte dei warning di merge senza alcun impatto funzionale. -->
+										<exclude>META-INF/LICENSE</exclude>
+										<exclude>META-INF/LICENSE.txt</exclude>
+										<exclude>META-INF/LICENSE.md</exclude>
+										<exclude>META-INF/NOTICE</exclude>
+										<exclude>META-INF/NOTICE.txt</exclude>
+										<exclude>META-INF/NOTICE.md</exclude>
+										<exclude>META-INF/DEPENDENCIES</exclude>
+										<exclude>META-INF/MANIFEST.MF</exclude>
+										<!-- Config GraalVM "substrate" (native-image) incluse da JavaFX per
+										     piattaforme diverse da Windows (linux/darwin/ios/android): non
+										     servono per il nostro uber-jar classico su JVM standard. -->
+										<exclude>META-INF/substrate/**</exclude>
 									</excludes>
 								</filter>
 							</filters>
@@ -291,26 +473,24 @@
 							
 							<failOnError>false</failOnError>
 
-							<javadocExecutable>${java.home}/bin/javadoc</javadocExecutable>
-					
-							<!-- ESEMPIO TAG PERSONALIZZATI -->
-							<tags>
-								<tag>
-									<name>apiNote</name>
-									<placement>a</placement>
-									<head>API Note:</head>
-								</tag>
-								<tag>
-									<name>implSpec</name>
-									<placement>a</placement>
-									<head>Implementation Requirements:</head>
-								</tag>
-								<tag>
-									<name>implNote</name>
-									<placement>a</placement>
-									<head>Implementation Note:</head>
-								</tag>
-							</tags>
+							<!-- NOTA: usiamo il JDK "pulito" (vedi proprietà surefire.jvm) invece di
+							     ${java.home}, perché il JRE embedded di Eclipse può trovarsi in un
+							     percorso con il carattere "&" (es. "...\JAVA&Eclipse\..."), che rompe
+							     l'invocazione di javadoc.exe tramite cmd.exe su Windows. -->
+							<javadocExecutable>${surefire.jvm.home}/bin/javadoc</javadocExecutable>
+
+						<!-- Disattiva i controlli "doclint" del tool javadoc (introdotti da Java 8):
+						     con <show>private</show> ogni campo/metodo privo di commento, o con
+						     @param/@return/@throws incompleti, genera un warning (circa un centinaio
+						     in questo progetto). Sono avvisi puramente documentali, non bloccanti
+						     (failOnError=false), ma rumorosi in fase di build: disabilitandoli la
+						     generazione dei javadoc resta identica, senza più questi warning. -->
+						<doclint>none</doclint>
+
+						<!-- Tag standard già riconosciuti nativamente da javadoc dal JDK 9 in poi:
+						     dichiararli come tag "personalizzati" genera il warning
+						     "Custom tags that could override future standard tags". Rimossa la
+						     dichiarazione: i tag continuano a funzionare perché già standard. -->
 						</configuration>
 					</execution>
 				</executions>
@@ -412,6 +592,29 @@
 			        </execution>
 			    </executions>
 			</plugin>
+			
+			<plugin>
+	            <groupId>org.jacoco</groupId>
+	            <artifactId>jacoco-maven-plugin</artifactId>
+	            <version>0.8.15</version> <!-- Assicurati di usare l'ultima versione stabile -->
+	            <executions>
+	                <!-- 1. Prepara l'agente JaCoCo prima dell'esecuzione dei test -->
+	                <execution>
+	                    <id>prepare-agent</id>
+	                    <goals>
+	                        <goal>prepare-agent</goal>
+	                    </goals>
+	                </execution>
+	                <!-- 2. Genera il report HTML/XML dopo la fase di test -->
+	                <execution>
+	                    <id>report</id>
+	                    <phase>test</phase>
+	                    <goals>
+	                        <goal>report</goal>
+	                    </goals>
+	                </execution>
+	            </executions>
+	        </plugin>
 			<!-- -->
 			
 			
@@ -424,7 +627,23 @@
 				<directory>src/main/resources</directory>
 				<filtering>true</filtering>
 			</resource>
+			<!-- Copia cartella file_di_servizio nel target/file_di_servizio -->
+			<resource>
+				<directory>file_di_servizio</directory>
+				<targetPath>${project.build.directory}/file_di_servizio</targetPath>
+				<filtering>false</filtering>
+			</resource>
 		</resources>
+		
+		<!-- AGGIUNGI QUESTO BLOCCO PER I TEST -->
+	    <testResources>
+	        <testResource>
+	            <directory>file_di_servizio</directory>
+				<targetPath>${project.build.directory}/file_di_servizio</targetPath>
+	            <filtering>false</filtering>
+	        </testResource>
+	    </testResources>
+		
 	</build>
 	
 	<profiles>

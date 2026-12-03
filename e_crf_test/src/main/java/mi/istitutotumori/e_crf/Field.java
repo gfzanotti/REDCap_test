@@ -8,12 +8,13 @@ import mi.istitutotumori.e_crf.sanitize.SanitizerApi;
 import mi.istitutotumori.e_crf.utils.BranchingLogicValidator;
 import mi.istitutotumori.tracing.ExcludeTrace;
 
+
 /**
  * Classe "Field" che copia la costruzione logica dei "field" di REDCap è
  * presente la mappatura tra i nomi usati da REDCap e quelli usati in questo
  * codice
  */
-public final class Field implements SanitizerApi {
+public final class Field implements SanitizerApi{
 	@JsonProperty("field_name")
 	private final String fieldName;
 
@@ -68,16 +69,17 @@ public final class Field implements SanitizerApi {
 	@JsonProperty("field_annotation")
 	private final String fieldAnnotation;
 
+
 	private Field(FieldBuilder b) {
 		this.fieldName = b.fieldName;
 		this.formName = b.formName;
 		this.sectionHeader = sanitize(b.sectionHeader);
-		// this.sectionHeader = b.sectionHeader;
+		//this.sectionHeader = b.sectionHeader;
 		this.fieldType = b.fieldType;
 		this.fieldLabel = sanitize(b.fieldLabel);
 		this.selectChoicesOrCalculations = sanitize(b.selectChoicesOrCalculations);
-		// this.fieldLabel = b.fieldLabel;
-		// this.selectChoicesOrCalculations = b.selectChoicesOrCalculations;
+		//this.fieldLabel = b.fieldLabel;
+		//this.selectChoicesOrCalculations = b.selectChoicesOrCalculations;
 		this.fieldNote = b.fieldNote;
 		this.textValidationEG = b.textValidationEG;
 		this.textValidationMin = b.textValidationMin;
@@ -92,15 +94,15 @@ public final class Field implements SanitizerApi {
 		this.fieldAnnotation = b.fieldAnnotation;
 	}
 
-	// ### VERSIONE LabInstrument ###
-	@ExcludeTrace(reason = "NON utile")
+	// ###     VERSIONE LabInstrument     ###
+	@ExcludeTrace(reason = "NON utile")	
 	static Field htmlNestedTable(String fieldName, String html, String overrideFormName) {
 		String formName = overrideFormName != null ? overrideFormName : "laboratory_data";
-		return new FieldBuilder().fieldName(fieldName).formName(formName).fieldType("descriptive").fieldLabel(html)
-				.branchingLogic("[lab_test]='1'").build();
+		return new FieldBuilder().fieldName(fieldName).formName(formName).fieldType("descriptive")
+				.fieldLabel(html).branchingLogic("[lab_test]='1'").build();
 	}
 
-	@ExcludeTrace(reason = "NON utile")
+	@ExcludeTrace(reason = "NON utile")	
 	static Field fromLabItem(List<String> item, String sqlRout, String sqlItem, String overrideFormName) {
 		String formName = overrideFormName != null ? overrideFormName : "laboratory_data";
 
@@ -117,63 +119,63 @@ public final class Field implements SanitizerApi {
 
 		return b.build();
 	}
+	
+	// ###     VERSIONE ConfLabDataInstrument     ###
+		@ExcludeTrace(reason = "NON utile")	
+		static Field htmlNestedTableNonInt(String fieldName, String html) {
+			return new FieldBuilder().fieldName(fieldName+ "_de").formName("configuration_of_lab_data").fieldType("descriptive")
+					.fieldLabel(html).branchingLogic("[lab_test]='1'").build();
+		}
 
-	// ### VERSIONE ConfLabDataInstrument ###
-	@ExcludeTrace(reason = "NON utile")
-	static Field htmlNestedTableNonInt(String fieldName, String html) {
-		return new FieldBuilder().fieldName(fieldName + "_de").formName("configuration_of_lab_data")
-				.fieldType("descriptive").fieldLabel(html).branchingLogic("[lab_test]='1'").build();
-	}
+		@ExcludeTrace(reason = "NON utile")	
+		static Field fromLabItemNonInt(List<String> item, String sqlRout, String sqlItem) {
 
-	@ExcludeTrace(reason = "NON utile")
-	static Field fromLabItemNonInt(List<String> item, String sqlRout, String sqlItem) {
+			FieldBuilder b = new FieldBuilder().fieldName(item.get(0)).formName("configuration_of_lab_data").fieldLabel(item.get(1))
+					.customAlignment("RH").fieldType("text");
 
-		FieldBuilder b = new FieldBuilder().fieldName(item.get(0)).formName("configuration_of_lab_data")
-				.fieldLabel(item.get(1)).customAlignment("RH").fieldType("text");
+			/*
+			 * if (item.get(0).contains("_result")) { b.fieldType("text"); } else if
+			 * (item.get(0).contains("rout")) { b.fieldType("sql").selectChoices(sqlRout); }
+			 * else { b.fieldType("sql").selectChoices(sqlItem); }
+			 */
 
-		/*
-		 * if (item.get(0).contains("_result")) { b.fieldType("text"); } else if
-		 * (item.get(0).contains("rout")) { b.fieldType("sql").selectChoices(sqlRout); }
-		 * else { b.fieldType("sql").selectChoices(sqlItem); }
-		 */
-
-		return b.build();
-	}
+			return b.build();
+		}
 
 	// Getters e setters
-	@ExcludeTrace(reason = "NON utile")
+	@ExcludeTrace(reason = "NON utile")	
 	public String getFieldName() {
 		return fieldName;
 	}
 	// public void setFieldName(String fieldName) {this.fieldName = fieldName; }
 
-	@ExcludeTrace(reason = "NON utile")
+	@ExcludeTrace(reason = "NON utile")	
 	public String getFormName() {
 		return formName;
 	}
 	// public void setFormName(String formName) {this.formName = formName; }
 
-	@ExcludeTrace(reason = "NON utile")
+	@ExcludeTrace(reason = "NON utile")	
 	public String getSectionHeader() {
 		return sectionHeader;
 	}
 	// public void setSectionHeader(String sectionHeader) {this.sectionHeader =
 	// sanitizeString(sectionHeader); }
 
-	@ExcludeTrace(reason = "NON utile")
+	@ExcludeTrace(reason = "NON utile")	
 	public String getFieldType() {
 		return fieldType;
 	}
 	// public void setFieldType(String fieldType) {this.fieldType = fieldType; }
 
-	@ExcludeTrace(reason = "NON utile")
+	@ExcludeTrace(reason = "NON utile")	
 	public String getFieldLabel() {
 		return fieldLabel;
 	}
 	// public void setFieldLabel(String fieldLabel) {this.fieldLabel =
 	// sanitizeString(fieldLabel); }
 
-	@ExcludeTrace(reason = "NON utile")
+	@ExcludeTrace(reason = "NON utile")	
 	public String getSelectChoicesOrCalculations() {
 		return selectChoicesOrCalculations;
 	}
@@ -183,82 +185,82 @@ public final class Field implements SanitizerApi {
 	 * sanitizeString(selectChoicesOrCalculations); }
 	 */
 
-	@ExcludeTrace(reason = "NON utile")
+	@ExcludeTrace(reason = "NON utile")	
 	public String getFieldNote() {
 		return fieldNote;
 	}
 	// public void setFieldNote(String fieldNote) {this.fieldNote = fieldNote; }
 
-	@ExcludeTrace(reason = "NON utile")
+	@ExcludeTrace(reason = "NON utile")	
 	public String getTextValidationEG() {
 		return textValidationEG;
 	}
 	// public void setTextValidationEG(String textValidationEG)
 	// {this.textValidationEG = textValidationEG; }
 
-	@ExcludeTrace(reason = "NON utile")
+	@ExcludeTrace(reason = "NON utile")	
 	public String getTextValidationMin() {
 		return textValidationMin;
 	}
 	// public void setTextValidationMin(String textValidationMin)
 	// {this.textValidationMin = textValidationMin; }
 
-	@ExcludeTrace(reason = "NON utile")
+	@ExcludeTrace(reason = "NON utile")	
 	public String getTextValidationMax() {
 		return textValidationMax;
 	}
 	// public void setTextValidationMax(String textValidationMax)
 	// {this.textValidationMax = textValidationMax; }
 
-	@ExcludeTrace(reason = "NON utile")
+	@ExcludeTrace(reason = "NON utile")	
 	public String getIdentifier() {
 		return identifier;
 	}
 	// public void setIdentifier(String identifier) {this.identifier = identifier; }
 
-	@ExcludeTrace(reason = "NON utile")
+	@ExcludeTrace(reason = "NON utile")	
 	public String getBranchingLogic() {
 		return branchingLogic;
 	}
 	// public void setBranchingLogic(String branchingLogic) {this.branchingLogic =
 	// branchingLogic;}
 
-	@ExcludeTrace(reason = "NON utile")
+	@ExcludeTrace(reason = "NON utile")	
 	public String getRequiredField() {
 		return requiredField;
 	}
 	// public void setRequiredField(String requiredField) {this.requiredField =
 	// requiredField; }
 
-	@ExcludeTrace(reason = "NON utile")
+	@ExcludeTrace(reason = "NON utile")	
 	public String getCustomAlignment() {
 		return customAlignment;
 	}
 	// public void setCustomAlignment(String customAlignment) {this.customAlignment
 	// = customAlignment; }
 
-	@ExcludeTrace(reason = "NON utile")
+	@ExcludeTrace(reason = "NON utile")	
 	public String getQuestionNumber() {
 		return questionNumber;
 	}
 	// public void setQuestionNumber(String questionNumber) {this.questionNumber =
 	// questionNumber; }
 
-	@ExcludeTrace(reason = "NON utile")
+	@ExcludeTrace(reason = "NON utile")	
 	public String getMatrixGroupName() {
 		return matrixGroupName;
 	}
 	// public void setMatrixGroupName(String matrixGroupName) {this.matrixGroupName
 	// = matrixGroupName; }
 
-	@ExcludeTrace(reason = "NON utile")
+	@ExcludeTrace(reason = "NON utile")	
 	public String getMatrixRanking() {
 		return matrixRanking;
 	}
 	// public void setMatrixRanking(String matrixRanking) {this.matrixRanking =
 	// matrixRanking; }
 
-	@ExcludeTrace(reason = "NON utile")
+	@ExcludeTrace(reason = "NON utile")	
 	public String getFieldAnnotation() {
 		return fieldAnnotation;
 	}
@@ -279,7 +281,7 @@ public final class Field implements SanitizerApi {
 		}
 
 		// 1. Normalizzo i caratteri UTF-8
-		// value = Normalizer.normalize(value, Normalizer.Form.NFKC);
+		//value = Normalizer.normalize(value, Normalizer.Form.NFKC);
 
 		// 2. sostituisco NBSP reale con entità HTML
 		value = value.replace("\u00A0", "&nbsp;");
@@ -288,8 +290,7 @@ public final class Field implements SanitizerApi {
 		value = SanitizerApi.sanitizeAccenti(value);
 
 		// 4. rimuovo caratteri di controllo invisibili
-		// value = value.replaceAll("\\p{C}", "") // questo l'ho tolto per il ritorno a
-		// capo dell'instrumetn Nffq
+		//value = value.replaceAll("\\p{C}", "")     // questo l'ho tolto per il ritorno a capo dell'instrumetn Nffq
 
 		// 5. pulizia virgolette nei codici REDCap
 		value = value.replaceAll("\"([^\"]+)\"\\s*,", "$1,") // "1", Yes
@@ -323,77 +324,105 @@ public final class Field implements SanitizerApi {
 		 * + ", fieldAnnotation =" + fieldAnnotation + "]";
 		 */
 	}
-
+	
 	/**
 	 * Metodo factory che restituisce una copia del Field con la branching_logic
-	 * validata rispetto alle variabili disponibili. Se la branching_logic contiene
-	 * variabili non disponibili, viene spostata nel field_annotation.
+	 * validata rispetto alle variabili disponibili.
+	 * Se la branching_logic contiene variabili non disponibili, viene spostata
+	 * nel field_annotation.
+	 * 
+	 * NOTA: per la validazione di un intero progetto (più Instrument/Field) usare
+	 * {@link mi.istitutotumori.e_crf.InstrumentsProj#validateAllBranchingLogic()},
+	 * che esegue la validazione UNA SOLA VOLTA su tutti i field, con la lista
+	 * completa delle variabili di progetto. Questo metodo per singolo Field resta
+	 * utile per i test o per validazioni puntuali al di fuori del flusso di progetto.
 	 */
 	public Field validateBranchingLogic(List<String> availableVariables) {
 		if (availableVariables == null || branchingLogic.isBlank()) {
 			return this;
 		}
-
+		
 		BranchingLogicValidator validator = new BranchingLogicValidator();
 		var result = validator.validate(availableVariables, branchingLogic);
-
+		
 		// Se la branching_logic è già valida, non fare nulla
 		if (!result.logic().isEmpty() && result.logic().equals(branchingLogic)) {
 			return this;
 		}
-
-		// La branching_logic non è valida, crea una copia con i campi corretti
-		return new FieldBuilder().fieldName(this.fieldName).formName(this.formName).sectionHeader(this.sectionHeader)
-				.fieldType(this.fieldType).fieldLabel(this.fieldLabel).selectChoices(this.selectChoicesOrCalculations)
-				.fieldNote(this.fieldNote).textValidationEG(this.textValidationEG)
-				.textValidationMin(this.textValidationMin).textValidationMax(this.textValidationMax)
-				.identifier(this.identifier).branchingLogic(result.logic()) // branching logic validata (può essere
-																			// vuota)
-				.requiredField(this.requiredField).customAlignment(this.customAlignment)
-				.questionNumber(this.questionNumber).matrixGroupName(this.matrixGroupName)
-				.matrixRanking(this.matrixRanking)
-				.fieldAnnotation(mergeAnnotation(this.fieldAnnotation, result.annotationExtra())).build();
+		
+		return applyBranchingResult(result);
 	}
 
 	/**
-	 * Utility per mergere due annotazioni
+	 * Applica un {@link BranchingLogicValidator.BranchingResult} già calcolato,
+	 * restituendo una copia del Field con branching_logic/field_annotation aggiornati.
+	 * Centralizzato qui per evitare di ricalcolare la validazione più volte
+	 * (usato da {@link #validateBranchingLogic(List)} e da
+	 * {@code BranchingLogicValidator.validateProject(...)}).
+	 */
+	public Field applyBranchingResult(BranchingLogicValidator.BranchingResult result) {
+		return copyBuilder()
+				.branchingLogic(result.logic())
+				.fieldAnnotation(mergeAnnotation(this.fieldAnnotation, result.annotationExtra()))
+				.build();
+	}
+
+	/**
+	 * Crea un FieldBuilder pre-popolato con tutti i valori di questo Field
+	 * TRANNE branchingLogic e fieldAnnotation, che vengono impostati dai chiamanti
+	 * a seconda del caso d'uso (validazione, ripristino da annotation, ecc.).
+	 * Riduce la duplicazione tra i vari metodi "copy with modification".
+	 */
+	private FieldBuilder copyBuilder() {
+		return new FieldBuilder()
+				.fieldName(this.fieldName)
+				.formName(this.formName)
+				.sectionHeader(this.sectionHeader)
+				.fieldType(this.fieldType)
+				.fieldLabel(this.fieldLabel)
+				.selectChoices(this.selectChoicesOrCalculations)
+				.fieldNote(this.fieldNote)
+				.textValidationEG(this.textValidationEG)
+				.textValidationMin(this.textValidationMin)
+				.textValidationMax(this.textValidationMax)
+				.identifier(this.identifier)
+				.requiredField(this.requiredField)
+				.customAlignment(this.customAlignment)
+				.questionNumber(this.questionNumber)
+				.matrixGroupName(this.matrixGroupName)
+				.matrixRanking(this.matrixRanking);
+	}
+	
+	/**
+	 * Utility per mergiare due annotazioni
 	 */
 	private static String mergeAnnotation(String base, String extra) {
-		if (extra == null || extra.isBlank())
-			return base;
-		if (base == null || base.isBlank())
-			return extra;
+		if (extra == null || extra.isBlank()) return base;
+		if (base == null || base.isBlank()) return extra;
 		return base + " & " + extra;
 	}
 
 	/**
 	 * Se la branchingLogic è vuota ma l'annotation contiene la logica originale
-	 * (es. è stata precedentemente spostata lì), questo metodo restituisce una
-	 * copia del Field con la branchingLogic ripristinata prendendo l'ultima
-	 * porzione dell'annotation che contiene espressioni REDCap (contiene '['). Se
-	 * non c'è nulla da ripristinare, ritorna this.
+	 * (es. è stata precedentemente spostata lì), questo metodo restituisce
+	 * una copia del Field con la branchingLogic ripristinata prendendo l'ultima
+	 * porzione dell'annotation che contiene espressioni REDCap (contiene '[').
+	 * Se non c'è nulla da ripristinare, ritorna this.
 	 */
 	public Field restoreBranchingFromAnnotation() {
-		if (branchingLogic != null && !branchingLogic.isBlank())
-			return this;
-		if (fieldAnnotation == null || fieldAnnotation.isBlank())
-			return this;
+		if (branchingLogic != null && !branchingLogic.isBlank()) return this;
+		if (fieldAnnotation == null || fieldAnnotation.isBlank()) return this;
 		String ann = fieldAnnotation.trim();
 
 		// If the entire annotation looks like a branching logic, restore it entirely.
 		if (isLikelyBranchingLogic(ann)) {
-			return new FieldBuilder().fieldName(this.fieldName).formName(this.formName)
-					.sectionHeader(this.sectionHeader).fieldType(this.fieldType).fieldLabel(this.fieldLabel)
-					.selectChoices(this.selectChoicesOrCalculations).fieldNote(this.fieldNote)
-					.textValidationEG(this.textValidationEG).textValidationMin(this.textValidationMin)
-					.textValidationMax(this.textValidationMax).identifier(this.identifier).branchingLogic(ann)
-					.requiredField(this.requiredField).customAlignment(this.customAlignment)
-					.questionNumber(this.questionNumber).matrixGroupName(this.matrixGroupName)
-					.matrixRanking(this.matrixRanking).fieldAnnotation("").build();
+			return copyBuilder()
+					.branchingLogic(ann)
+					.fieldAnnotation("")
+					.build();
 		}
 
-		// split by delimiter used in mergeAnnotation and try to extract last candidate
-		// containing '['
+		// split by delimiter used in mergeAnnotation and try to extract last candidate containing '['
 		String[] parts = ann.split("\\s*&\\s*");
 		int idxCandidate = -1;
 		for (int i = parts.length - 1; i >= 0; i--) {
@@ -403,50 +432,39 @@ public final class Field implements SanitizerApi {
 			}
 		}
 
-		if (idxCandidate == -1)
-			return this;
+		if (idxCandidate == -1) return this;
 
 		String candidate = parts[idxCandidate].trim();
 
 		// rebuild annotation without the candidate part
 		StringBuilder cleaned = new StringBuilder();
 		for (int i = 0; i < parts.length; i++) {
-			if (i == idxCandidate)
-				continue;
-			if (cleaned.length() > 0)
-				cleaned.append(" & ");
+			if (i == idxCandidate) continue;
+			if (cleaned.length() > 0) cleaned.append(" & ");
 			cleaned.append(parts[i].trim());
 		}
 
 		String newAnnotation = cleaned.length() == 0 ? "" : cleaned.toString();
 
-		return new FieldBuilder().fieldName(this.fieldName).formName(this.formName).sectionHeader(this.sectionHeader)
-				.fieldType(this.fieldType).fieldLabel(this.fieldLabel).selectChoices(this.selectChoicesOrCalculations)
-				.fieldNote(this.fieldNote).textValidationEG(this.textValidationEG)
-				.textValidationMin(this.textValidationMin).textValidationMax(this.textValidationMax)
-				.identifier(this.identifier).branchingLogic(candidate).requiredField(this.requiredField)
-				.customAlignment(this.customAlignment).questionNumber(this.questionNumber)
-				.matrixGroupName(this.matrixGroupName).matrixRanking(this.matrixRanking).fieldAnnotation(newAnnotation)
+		return copyBuilder()
+				.branchingLogic(candidate)
+				.fieldAnnotation(newAnnotation)
 				.build();
 	}
 
 	private static boolean isLikelyBranchingLogic(String s) {
-		if (s == null || s.isBlank())
-			return false;
+		if (s == null || s.isBlank()) return false;
 		// must contain at least one variable reference
-		if (!s.contains("[") || !s.contains("]"))
-			return false;
+		if (!s.contains("[") || !s.contains("]")) return false;
 		String lower = s.toLowerCase();
 		// common operators in branching logic
-		if (lower.contains("=") || lower.contains(">") || lower.contains("<") || lower.contains("!="))
-			return true;
-		if (lower.contains(" and ") || lower.contains(" or ") || lower.contains("not "))
-			return true;
+		if (lower.contains("=") || lower.contains(">") || lower.contains("<") || lower.contains("!=")) return true;
+		if (lower.contains(" and ") || lower.contains(" or ") || lower.contains("not ")) return true;
 		// fallback: presence of bracketed vars is a good hint
 		return true;
 	}
 
-	@ExcludeTrace(reason = "NON utile")
+	@ExcludeTrace(reason = "NON utile")	
 	static class FieldBuilder {
 		// default sicuri
 		private String fieldName = "";
@@ -467,9 +485,6 @@ public final class Field implements SanitizerApi {
 		private String matrixGroupName = "";
 		private String matrixRanking = "";
 		private String fieldAnnotation = "";
-
-		// Per la validazione della branching logic
-		private List<String> availableVariables = null;
 
 		FieldBuilder fieldName(String s) {
 			this.fieldName = s;
@@ -561,44 +576,14 @@ public final class Field implements SanitizerApi {
 			return this;
 		}
 
-		/**
-		 * Imposta le variabili disponibili per la validazione della branching logic. Se
-		 * impostate, la branching logic verrà validata durante il build(). Se contiene
-		 * variabili non disponibili, verrà spostata nel field_annotation.
-		 */
-		FieldBuilder withAvailableVariables(List<String> variables) {
-			this.availableVariables = variables;
-			return this;
-		}
-
 		Field build() {
 			if (fieldName == null || fieldName.isBlank()) {
 				throw new IllegalStateException("fieldName is mandatory");
 			}
-
-			// Valida la branching logic se le variabili disponibili sono state impostate
-			if (availableVariables != null && !branchingLogic.isBlank()) {
-				BranchingLogicValidator validator = new BranchingLogicValidator();
-				var result = validator.validate(availableVariables, branchingLogic);
-
-				// Se la branching logic non è valida, spostala nel field_annotation
-				if (!result.logic().isEmpty()) {
-					// La branching logic è valida, mantienila
-					branchingLogic = result.logic();
-				} else {
-					// La branching logic non è valida, spostala nel field_annotation
-					if (!result.annotationExtra().isBlank()) {
-						// Merge con annotation esistente
-						if (fieldAnnotation != null && !fieldAnnotation.isBlank()) {
-							fieldAnnotation = fieldAnnotation + " & " + result.annotationExtra();
-						} else {
-							fieldAnnotation = result.annotationExtra();
-						}
-						branchingLogic = "";
-					}
-				}
-			}
-
+			// NOTA: la validazione della branching_logic NON viene più eseguita qui.
+			// Viene centralizzata ed eseguita UNA SOLA VOLTA a livello di intero progetto,
+			// vedi InstrumentsProj.validateAllBranchingLogic() / BranchingLogicValidator.validateProject(),
+			// invocato da BaseRunnerService subito prima dell'invio (CSV o API/doPost).
 			return new Field(this);
 		}
 	} // end builder
@@ -614,11 +599,12 @@ public final class Field implements SanitizerApi {
 	@ExcludeTrace(reason = "NON utile")
 	static Field fromConstData(String row, String overrideFormName) {
 		ConstData c = new ConstData();
-
+		
 		String formName = overrideFormName != null ? overrideFormName : c.firstRows.get("form_name").get(row).asText();
 		return new FieldBuilder().fieldName(c.firstRows.get("field_name").get(row).asText())
-				// .formName(c.firstRows.get("form_name").get(row).asText())
-				.formName(formName).sectionHeader(c.firstRows.get("section_header").get(row).asText())
+				//.formName(c.firstRows.get("form_name").get(row).asText())
+				.formName(formName)
+				.sectionHeader(c.firstRows.get("section_header").get(row).asText())
 				.fieldType(c.firstRows.get("field_type").get(row).asText())
 				.fieldLabel(c.firstRows.get("field_label").get(row).asText())
 				.selectChoices(c.firstRows.get("select_choices_or_calculations").get(row).asText())

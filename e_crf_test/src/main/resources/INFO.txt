@@ -1,0 +1,21 @@
+// Variabili che non bloccano la validazione della branching logic
+    private static final Set<String> NON_BLOCKING = Set.of("event-name", 
+    		"user-dag-label",
+    		"record-dag-label",
+    		"current-instance",
+    		"previous-instance", 
+    		"screening_visit_arm_1", 
+    		"previous-event-name",
+    		"screening__baselin_arm_1",
+    		"c7_arm_1",
+    		"c1_arm_1",
+			"c4_arm_1",
+			"c10_arm_1",
+    		"c1_acp__fla_arm_1",
+    		"c2_acp__fla_arm_1",
+    		"c3_acp__fla_arm_1",
+    		"c4_acp__fla_arm_1",
+    		"fup_arm_1",
+    		"eot_arm_1"
+    		//"chemotherapy"
+    		);

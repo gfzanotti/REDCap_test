@@ -10,32 +10,32 @@ import com.opencsv.CSVReader;
 import com.opencsv.CSVReaderBuilder;
 import com.opencsv.exceptions.CsvValidationException;
 
+
 /**
  * Classe per la costruzione degli "Instrument Standard".
  */
 public class StandardInstrument implements AbstractInstrument {
 	// definisco le variabili di "servizio"
 	// per il logger che mi traccia le strutture dati
-	// private static final Logger dataStructLog =
-	// LogManager.getLogger("dataStructWL_Logger");
+	//private static final Logger dataStructLog = LogManager.getLogger("dataStructWL_Logger");
 	private String name;
 	private final List<Field> fields = new ArrayList<>();
 
 	/* Costruttori */
-	public StandardInstrument() {
-	}
-
-	StandardInstrument(String name) {
+	public StandardInstrument() {}
+	
+	StandardInstrument(String name){
 		this.name = name;
 	}
 
-	StandardInstrument(String name, JsonNode jsonNode) {
+	StandardInstrument(String name, JsonNode jsonNode){
 		this.name = name;
 		/*
 		 * ObjectMapper mapper = new ObjectMapper(); String json =
 		 * mapper.writeValueAsString(jsonNode); List<Field> fields =
 		 * mapper.readValue(json, new TypeReference<List<Field>>() {});
 		 */
+		
 
 //				fields.forEach(f -> {
 //					if (f.getBranchingLogic() != null) {
@@ -50,47 +50,51 @@ public class StandardInstrument implements AbstractInstrument {
 //					// ... ripeti per gli altri campi stringa se serve
 //				});
 
-		// this.addListField(fields);
-
+		//this.addListField(fields);
+		
 //List<Field> fieldList = new ArrayList<>();
-
-		if (jsonNode != null && jsonNode.isArray()) {
-			for (JsonNode fieldNode : jsonNode) {
-				Field f = new Field.FieldBuilder().fieldName(getNodeText(fieldNode, "field_name"))
-						.formName(getNodeText(fieldNode, "form_name"))
-						.sectionHeader(getNodeText(fieldNode, "section_header"))
-						.fieldType(getNodeText(fieldNode, "field_type"))
-						.fieldLabel(getNodeText(fieldNode, "field_label"))
-						.selectChoices(getNodeText(fieldNode, "select_choices_or_calculations"))
-						.fieldNote(getNodeText(fieldNode, "field_note"))
-						.textValidationEG(getNodeText(fieldNode, "text_validation_type_or_show_slider_number"))
-						.textValidationMin(getNodeText(fieldNode, "text_validation_min"))
-						.textValidationMax(getNodeText(fieldNode, "text_validation_max"))
-						.identifier(getNodeText(fieldNode, "identifier"))
-						.branchingLogic(getNodeText(fieldNode, "branching_logic"))
-						.requiredField(getNodeText(fieldNode, "required_field"))
-						.customAlignment(getNodeText(fieldNode, "custom_alignment"))
-						.questionNumber(getNodeText(fieldNode, "question_number"))
-						.matrixGroupName(getNodeText(fieldNode, "matrix_group_name"))
-						.matrixRanking(getNodeText(fieldNode, "matrix_ranking"))
-						.fieldAnnotation(getNodeText(fieldNode, "field_annotation")).build();
-
-				// fieldList.add(field);
-				this.fields.add(f);
-				// this.addListField(fields);
-			}
-		}
-
+        
+        if (jsonNode != null && jsonNode.isArray()) {
+            for (JsonNode fieldNode : jsonNode) {
+                Field f = new Field.FieldBuilder()
+                    .fieldName(getNodeText(fieldNode, "field_name"))
+                    .formName(getNodeText(fieldNode, "form_name"))
+                    .sectionHeader(getNodeText(fieldNode, "section_header"))
+                    .fieldType(getNodeText(fieldNode, "field_type"))
+                    .fieldLabel(getNodeText(fieldNode, "field_label"))
+                    .selectChoices(getNodeText(fieldNode, "select_choices_or_calculations"))
+                    .fieldNote(getNodeText(fieldNode, "field_note"))
+                    .textValidationEG(getNodeText(fieldNode, "text_validation_type_or_show_slider_number"))
+                    .textValidationMin(getNodeText(fieldNode, "text_validation_min"))
+                    .textValidationMax(getNodeText(fieldNode, "text_validation_max"))
+                    .identifier(getNodeText(fieldNode, "identifier"))
+                    .branchingLogic(getNodeText(fieldNode, "branching_logic"))
+                    .requiredField(getNodeText(fieldNode, "required_field"))
+                    .customAlignment(getNodeText(fieldNode, "custom_alignment"))
+                    .questionNumber(getNodeText(fieldNode, "question_number"))
+                    .matrixGroupName(getNodeText(fieldNode, "matrix_group_name"))
+                    .matrixRanking(getNodeText(fieldNode, "matrix_ranking"))
+                    .fieldAnnotation(getNodeText(fieldNode, "field_annotation"))
+                    .build();
+                
+                //fieldList.add(field);
+                this.fields.add(f);
+                //this.addListField(fields);
+            }
+        }
+        
+        
 	}
-
+	
 	private String getNodeText(JsonNode node, String fieldName) {
-		if (node == null || !node.has(fieldName) || node.get(fieldName).isNull()) {
-			return "";
-		}
-		return node.get(fieldName).asText();
-	}
+        if (node == null || !node.has(fieldName) || node.get(fieldName).isNull()) {
+            return "";
+        }
+        return node.get(fieldName).asText();
+    }
 
-	StandardInstrument(String name, String csv) throws IOException, CsvValidationException {
+	StandardInstrument(String name, String csv) 
+			throws IOException, CsvValidationException {
 
 		this.name = name;
 
@@ -107,7 +111,7 @@ public class StandardInstrument implements AbstractInstrument {
 
 			String[] riga;
 			while ((riga = reader.readNext()) != null) {
-				Field.FieldBuilder b = new Field.FieldBuilder();
+				 Field.FieldBuilder b = new Field.FieldBuilder();
 
 				for (int i = 0; i < riga.length; i++) {
 					String valore = riga[i];
@@ -130,8 +134,7 @@ public class StandardInstrument implements AbstractInstrument {
 					case "matrix_group_name" -> b.matrixGroupName(valore);
 					case "matrix_ranking" -> b.matrixRanking(valore);
 					case "field_annotation" -> b.fieldAnnotation(valore);
-					default -> {
-					}
+					default -> {}
 					}
 				}
 
@@ -143,9 +146,7 @@ public class StandardInstrument implements AbstractInstrument {
 	}
 
 	@Override
-	public String getName() {
-		return name;
-	}
+	public String getName() { return name; }
 
 	@Override
 	public List<Field> getFields() {
@@ -156,5 +157,6 @@ public class StandardInstrument implements AbstractInstrument {
 	public String toString() {
 		return "Instrument :   ***  %s  ***;%n %s".formatted(getName(), fields);
 	}
+
 
 } // end class

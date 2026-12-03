@@ -33,6 +33,18 @@ import com.github.javaparser.symbolsolver.resolution.typesolvers.CombinedTypeSol
 import com.github.javaparser.symbolsolver.resolution.typesolvers.JavaParserTypeSolver;
 import com.github.javaparser.symbolsolver.resolution.typesolvers.ReflectionTypeSolver;
 
+/**
+ * Tool di sviluppo (eseguibile tramite {@code main}) per la generazione di un
+ * diagramma delle classi in formato PlantUML a partire dai sorgenti del progetto,
+ * tramite <i>JavaParser</i> e il relativo <i>symbol solver</i>.
+ * <p>
+ * Versione iniziale della famiglia di generatori UML del progetto; superata dalle
+ * versioni successive ({@link utility_uml.Uml_0}, {@link utility_uml.Uml_1},
+ * {@link utility_uml.Uml_2}). Mantenuta a scopo storico/di confronto.
+ *
+ * @author Gianfranco Zanotti
+ * @see utility_uml.Uml_2
+ */
 public class Uml {
 
 	private static final Map<String, ClassOrInterfaceDeclaration> classes = new HashMap<>();
@@ -52,14 +64,15 @@ public class Uml {
 
 		Path output = Paths.get(args[1]);
 
+
 		setupSymbolSolver(srcDir);
 
 		scanAllJavaFiles(srcDir);
 
 		buildInheritanceHierarchy();
 		analyzeInheritedRelationships();
-		analyzeDirectRelationships(); // campi, composizioni, aggregazioni
-		analyzeMethodCalls(); // chiamate tra classi
+		analyzeDirectRelationships();    // campi, composizioni, aggregazioni
+		analyzeMethodCalls();      // chiamate tra classi
 
 		writePlantUML(output);
 
@@ -70,10 +83,13 @@ public class Uml {
 	// SYMBOL SOLVER (necessario per risolvere tipi reali)
 	// ----------------------------------------------------
 	private static void setupSymbolSolver(Path srcDir) {
-		CombinedTypeSolver typeSolver = new CombinedTypeSolver(new ReflectionTypeSolver(),
-				new JavaParserTypeSolver(srcDir.toFile()));
+		CombinedTypeSolver typeSolver = new CombinedTypeSolver(
+				new ReflectionTypeSolver(),
+				new JavaParserTypeSolver(srcDir.toFile())
+				);
 
-		ParserConfiguration config = new ParserConfiguration().setSymbolResolver(new JavaSymbolSolver(typeSolver))
+		ParserConfiguration config = new ParserConfiguration()
+				.setSymbolResolver(new JavaSymbolSolver(typeSolver))
 				.setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_17);
 
 		StaticJavaParser.setConfiguration(config);
@@ -85,13 +101,16 @@ public class Uml {
 	// Scansiona i file .java
 	// ----------------------------------------------------
 	private static void scanAllJavaFiles(Path root) throws IOException {
-		Files.walk(root).filter(f -> f.toString().endsWith(".java")).forEach(Uml::parseClass);
+		Files.walk(root)
+		.filter(f -> f.toString().endsWith(".java"))
+		.forEach(Uml::parseClass);
 	}
 
 	private static void parseClass(Path file) {
 		try {
 			CompilationUnit cu = StaticJavaParser.parse(file);
-			cu.findAll(ClassOrInterfaceDeclaration.class).forEach(c -> classes.put(c.getNameAsString(), c));
+			cu.findAll(ClassOrInterfaceDeclaration.class)
+			.forEach(c -> classes.put(c.getNameAsString(), c));
 		} catch (Exception e) {
 			System.err.println("Errore parsing: " + file + " -> " + e.getMessage());
 		}
@@ -207,16 +226,20 @@ public class Uml {
 
 					if (isCollection && isFinal) {
 						// Composizione "molteplice" (es. List<Field>)
-						relations.add(className + " *-- \"*\" " + target + " : " + fieldName + inheritedNote);
+						relations.add(className + " *-- \"*\" " + target + " : " +
+								fieldName + inheritedNote);
 					} else if (isCollection) {
 						// Aggregazione "molteplice"
-						relations.add(className + " \"1\" --> \"*\" " + target + " : " + fieldName + inheritedNote);
+						relations.add(className + " \"1\" --> \"*\" " + target + " : " +
+								fieldName + inheritedNote);
 					} else if (isFinal && isPrivate) {
 						// Composizione singola
-						relations.add(className + " *-- " + target + " : " + fieldName + inheritedNote);
+						relations.add(className + " *-- " + target + " : " +
+								fieldName + inheritedNote);
 					} else {
 						// Associazione normale
-						relations.add(className + " --> " + target + " : " + fieldName + inheritedNote);
+						relations.add(className + " --> " + target + " : " +
+								fieldName + inheritedNote);
 					}
 				}
 
@@ -282,9 +305,10 @@ public class Uml {
 
 	private static boolean isCollectionType(Type type) {
 		String typeStr = type.toString();
-		return typeStr.contains("List<") || typeStr.contains("Set<") || typeStr.contains("Collection<")
-				|| typeStr.contains("Map<") || typeStr.contains("ArrayList<") || typeStr.contains("HashSet<")
-				|| typeStr.contains("LinkedList<") || typeStr.contains("Vector<");
+		return typeStr.contains("List<") || typeStr.contains("Set<") ||
+				typeStr.contains("Collection<") || typeStr.contains("Map<") ||
+				typeStr.contains("ArrayList<") || typeStr.contains("HashSet<") ||
+				typeStr.contains("LinkedList<") || typeStr.contains("Vector<");
 	}
 
 	private static String getFieldName(FieldDeclaration f) {
@@ -309,8 +333,7 @@ public class Uml {
 					if (classes.containsKey(targetClass) && !targetClass.equals(caller)) {
 						relations.add(caller + " ..> " + targetClass + " : calls");
 					}
-				} catch (Exception ignored) {
-				}
+				} catch (Exception ignored) {}
 			});
 		}
 	}

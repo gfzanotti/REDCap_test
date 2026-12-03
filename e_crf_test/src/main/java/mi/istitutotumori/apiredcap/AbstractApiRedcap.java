@@ -1,184 +1,189 @@
 package mi.istitutotumori.apiredcap;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-// mi servono nell'ultimo for per elencare la lista degli esami
-// import java.util.ArrayList;
-// import java.util.List;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.apache.http.HttpResponse;
 import org.apache.http.NameValuePair;
-import org.apache.http.client.HttpClient;
 import org.apache.http.client.entity.UrlEncodedFormEntity;
+import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpPost;
+import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClientBuilder;
 import org.apache.http.message.BasicNameValuePair;
 import org.apache.http.util.EntityUtils;
 
+import mi.istitutotumori.e_crf.utils.YamlConfig;
+
 /**
- * Classe astratta "base" che include tutti i parametri possibili che si usano
- * nelle APi REDCap
+ * Classe astratta base per le chiamate alle API REDCap.
+ * <p>
+ * Gestisce in modo centralizzato:
+ * <ul>
+ *   <li>la costruzione della lista di parametri {@code name=value} (i parametri {@code null}
+ *       vengono omessi);</li>
+ *   <li>la richiesta HTTP POST verso l'endpoint configurato in {@code config.yml}
+ *       (chiave {@code redcap_api_url}), con verifica SSL di default;</li>
+ *   <li>il controllo dello status HTTP: risposte non 2xx generano {@link IOException}
+ *       (vedi KB RC-API-01 §7.1).</li>
+ * </ul>
+ * Ogni istanza è <b>monouso</b>: {@link #doPost()} va chiamato una sola volta.
  *
  * @author Gianfranco Zanotti
  */
-
 abstract class AbstractApiRedcap {
-	/**
-	 * Definisco gli attributi che mi servono per la costruzione degli oggetti, per
-	 * la chiamata delle API (Request [Post e Client], Response) e per la gestione
-	 * del "character-input stream". Il tipo parametrico "params" lo uso per la
-	 * gestione "aggregata" dei parametri di connessione e richiesta. Ho usato la
-	 * logica delle API PLAYGROUND di REDCap e della documentazione relativa.
-	 */
+
+	/** URL di fallback usato solo se la chiave {@code redcap_api_url} manca in config.yml. */
+	private static final String DEFAULT_API_URL = "http://ad_ognuno_il_suo.it/api/";
+
+	/** Valori di default dei parametri (costanti: non modificabili a runtime). */
+	protected static final String DEFAULT_CONTENT = "record";
+	protected static final String DEFAULT_ACTION = "export";
+	protected static final String DEFAULT_FORMAT = "json";
+	protected static final String DEFAULT_TYPE = "flat";
+	protected static final String DEFAULT_CSV_DELIMITER = "";
+	protected static final String DEFAULT_RAW_OR_LABEL = "raw";
+	protected static final String DEFAULT_EXPORT_CHECKBOX_LABEL = "false";
+	protected static final String DEFAULT_RAW_OR_LABEL_HEADERS = "raw";
+	protected static final String DEFAULT_EXPORT_SURVEY_FIELDS = "false";
+	protected static final String DEFAULT_EXPORT_DATA_ACCESS_GROUPS = "false";
+	protected static final String DEFAULT_RETURN_FORMAT = "json";
 
 	private final List<NameValuePair> params;
 	private final HttpPost post;
-	private HttpResponse resp;
-	private final HttpClient client;
-	@SuppressWarnings("unused")
-	private int respCode;
-	private BufferedReader reader;
-	private final StringBuffer result;
-	private String line;
-	// private ArrayList<String> array;
 
-	// definisco i valori COSTANTI dei parametri da passare al costruttore
-	protected static String token = "";
-	protected static String content = "record";
-	protected static String action = "export";
-	protected static String format = "json";
-	protected static String data = "";
-	protected static String type = "flat";
-	protected static String csvDelimiter = "";
-	protected static String records = "";
-	protected static String fields = null;
-	protected static String forms = null;
-	protected static String rawOrLabel = "raw";
-	protected static String exportCheckboxLabel = "false";
-	protected static String rawOrLabelHeaders = "raw";
-	protected static String exportSurveyFields = "false";
-	protected static String exportDataAccessGroups = "false";
-	protected static String returnFormat = "json";
-	// protected static String events = "";
-	// protected static String filterLogic = "";
-	// protected static String delete_logging = "";
-
-	// Costruttore con tutti i parametri (potresti anche usare builder qui)
-	protected AbstractApiRedcap(String token, String content, String action, String format, String data, String type,
-			String csvDelimiter, String records, String fields, String forms, String rawOrLabel,
-			String exportCheckboxLabel, String rawOrLabelHeaders, String exportSurveyFields,
-			String exportDataAccessGroups, String returnFormat) {
+	/**
+	 * Costruttore con tutti i parametri previsti dalle API REDCap. Ogni parametro non
+	 * {@code null} viene aggiunto alla richiesta POST; quelli {@code null} vengono omessi.
+	 *
+	 * @param token token di autenticazione API del progetto REDCap
+	 * @param content tipo di contenuto (es. {@code record}, {@code metadata}, {@code userRole})
+	 * @param action azione (es. {@code export}, {@code import}); omessa se {@code null}
+	 * @param format formato della risposta (es. {@code json}, {@code csv})
+	 * @param data payload dei dati da importare
+	 * @param type struttura dei dati (es. {@code flat}, {@code eav}) per Export Records
+	 * @param csvDelimiter delimitatore da usare quando {@code format=csv}
+	 * @param records identificativo del singolo record da esportare
+	 * @param fields nome di un singolo field da includere
+	 * @param forms nome di un singolo instrument (variable name) da includere
+	 * @param rawOrLabel valori "raw" o "label"
+	 * @param exportCheckboxLabel esportare la label delle checkbox invece del valore raw
+	 * @param rawOrLabelHeaders intestazioni "raw" o "label"
+	 * @param exportSurveyFields includere i campi di sistema delle survey
+	 * @param exportDataAccessGroups includere l'informazione sui Data Access Group
+	 * @param returnFormat formato dei messaggi di errore restituiti da REDCap
+	 */
+	protected AbstractApiRedcap(String token,
+			String content,
+			String action,
+			String format,
+			String data,
+			String type,
+			String csvDelimiter,
+			String records,
+			String fields,
+			String forms,
+			String rawOrLabel,
+			String exportCheckboxLabel,
+			String rawOrLabelHeaders,
+			String exportSurveyFields,
+			String exportDataAccessGroups,
+			String returnFormat) {
 
 		params = new ArrayList<>();
-		if (token != null) {
-			params.add(new BasicNameValuePair("token", token));
-		}
-		if (content != null) {
-			params.add(new BasicNameValuePair("content", content));
-		}
-		if (action != null) {
-			params.add(new BasicNameValuePair("action", action));
-		}
-		if (format != null) {
-			params.add(new BasicNameValuePair("format", format));
-		}
-		if (data != null) {
-			params.add(new BasicNameValuePair("data", data));
-		}
-		if (type != null) {
-			params.add(new BasicNameValuePair("type", type));
-		}
-		if (csvDelimiter != null) {
-			params.add(new BasicNameValuePair("csvDelimiter", csvDelimiter));
-		}
-		if (records != null) {
-			params.add(new BasicNameValuePair("records[0]", records));
-		}
-		// per selezionare un sottoinsieme di "Form Name"
-		if (fields != null) {
-			params.add(new BasicNameValuePair("fields[0]", fields));
-		}
-		if (forms != null) {
-			params.add(new BasicNameValuePair("forms[0]", forms));
-		}
-		if (rawOrLabel != null) {
-			params.add(new BasicNameValuePair("rawOrLabel", rawOrLabel));
-		}
-		if (exportCheckboxLabel != null) {
-			params.add(new BasicNameValuePair("exportCheckboxLabel", exportCheckboxLabel));
-		}
-		if (rawOrLabelHeaders != null) {
-			params.add(new BasicNameValuePair("rawOrLabelHeaders", rawOrLabelHeaders));
-		}
-		if (exportSurveyFields != null) {
-			params.add(new BasicNameValuePair("exportSurveyFields", exportSurveyFields));
-		}
-		if (exportDataAccessGroups != null) {
-			params.add(new BasicNameValuePair("exportDataAccessGroups", exportDataAccessGroups));
-		}
-		if (returnFormat != null) {
-			params.add(new BasicNameValuePair("returnFormat", returnFormat));
-			// return params;
-		}
+		addParam("token", token);
+		addParam("content", content);
+		addParam("action", action);
+		addParam("format", format);
+		addParam("data", data);
+		addParam("type", type);
+		addParam("csvDelimiter", csvDelimiter);
+		addParam("records[0]", records);
+		addParam("fields[0]", fields);
+		addFormsParams(forms);
+		addParam("rawOrLabel", rawOrLabel);
+		addParam("exportCheckboxLabel", exportCheckboxLabel);
+		addParam("rawOrLabelHeaders", rawOrLabelHeaders);
+		addParam("exportSurveyFields", exportSurveyFields);
+		addParam("exportDataAccessGroups", exportDataAccessGroups);
+		addParam("returnFormat", returnFormat);
 
-		post = new HttpPost("http://.../api/");
+		post = new HttpPost(resolveApiUrl());
 		post.setHeader("Content-Type", "application/x-www-form-urlencoded");
+		post.setEntity(new UrlEncodedFormEntity(params, StandardCharsets.UTF_8));
+	}
 
-		try {
-			// post.setEntity(new UrlEncodedFormEntity(params));
-			post.setEntity(new UrlEncodedFormEntity(params, StandardCharsets.UTF_8));
-		} catch (final Exception e) {
-			e.printStackTrace();
+	private void addParam(String name, String value) {
+		if (value != null) {
+			params.add(new BasicNameValuePair(name, value));
 		}
-
-		result = new StringBuffer();
-		client = HttpClientBuilder.create().build();
-		respCode = -1;
-		reader = null;
-		line = null;
 	}
 
 	/**
-	 * METODO doPost() che effettua una connessione HTTP request-response per
-	 * esportare o importare dati
-	 * 
-	 * @return result il metodo doPost() ritorna una String che rappresenta un array
-	 *         di oggetti Json
+	 * Aggiunge i form come array REDCap ({@code forms[0]=a&forms[1]=b...}) a partire da
+	 * una lista di variable name separata da virgole.
 	 */
-	String doPost() {
-		resp = null;
-
-		try {
-			System.out.printf("###   COSA INVIO ?  %s \n", EntityUtils.toString(post.getEntity()));
-			resp = client.execute(post);
-			System.out.printf("###   RESP IS    :  %s \n", resp.toString());
-		} catch (final Exception e) {
-			e.printStackTrace();
+	private void addFormsParams(String forms) {
+		if (forms == null) {
+			return;
 		}
-
-		if (resp != null) {
-			respCode = resp.getStatusLine().getStatusCode();
-
-			try {
-				reader = new BufferedReader(new InputStreamReader(resp.getEntity().getContent()));
-			} catch (final Exception e) {
-				e.printStackTrace();
+		int index = 0;
+		for (String name : forms.split(",")) {
+			String trimmed = name.trim();
+			if (!trimmed.isEmpty()) {
+				addParam("forms[" + index++ + "]", trimmed);
 			}
 		}
+	}
 
-		if (reader != null) {
-			try {
-				while ((line = reader.readLine()) != null) {
-					result.append(line);
-				}
-			} catch (final Exception e) {
-				e.printStackTrace();
+	/** URL dell'endpoint da config.yml; con avviso se il protocollo non è HTTPS. */
+	private static String resolveApiUrl() {
+		String url = YamlConfig.getApiUrl();
+		if (url == null || url.isBlank()) {
+			url = DEFAULT_API_URL;
+		}
+		if (!url.startsWith("https://")) {
+			System.out.println("### ATTENZIONE: endpoint REDCap non HTTPS (" + url + "): il token viaggia in chiaro");
+		}
+		return url;
+	}
+
+	/**
+	 * Esegue la richiesta HTTP POST e restituisce il corpo della risposta.
+	 * Le risorse HTTP (client e response) vengono chiuse al termine.
+	 *
+	 * @return corpo della risposta REDCap (JSON, CSV o XML a seconda di {@code format})
+	 * @throws IOException se la richiesta fallisce o REDCap risponde con uno status non 2xx
+	 */
+	String doPost() throws IOException {
+		// log senza token e senza payload (che può contenere dati dei pazienti)
+		System.out.printf("### REDCap API  content=%s  action=%s  format=%s%n",
+				valueOf("content"), valueOf("action"), valueOf("format"));
+
+		try (CloseableHttpClient client = HttpClientBuilder.create().build();
+				CloseableHttpResponse resp = client.execute(post)) {
+
+			int status = resp.getStatusLine().getStatusCode();
+			String body = resp.getEntity() != null
+					? EntityUtils.toString(resp.getEntity(), StandardCharsets.UTF_8)
+					: "";
+			System.out.printf("### REDCap API  HTTP %d%n", status);
+
+			if (status < 200 || status > 299) {
+				throw new IOException("Errore HTTP REDCap " + status + ": " + body);
+			}
+			return body;
+		}
+	}
+
+	/** Valore di un parametro già inserito (usato solo per il log). */
+	private String valueOf(String name) {
+		for (NameValuePair p : params) {
+			if (p.getName().equals(name)) {
+				return p.getValue();
 			}
 		}
-
-		return result.toString();
-	} // end doPost()
+		return null;
+	}
 } // end Class

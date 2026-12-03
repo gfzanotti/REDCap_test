@@ -6,13 +6,19 @@ import java.util.List;
 import mi.istitutotumori.tracing.ExcludeTrace;
 
 /**
- * MODIFICHE release 0.1.7 (25.03.2026)
- * 
- * CLASSE per costruire un oggetto "Instrument" -> InitInstrument che all'inizio
- * di ogni progetto inserisce L'Instrument "Form 1" con il Field "Record ID". La
- * classe viene usata per costruire l'oggetto in: - LabRunnerService.java (riga
- * 33) - StandardRunnerService.java (riga 57) - RunnerServiceUtils.java (riga
- * 62) - RunnerServiceHelper.java (riga {11, 28})
+ * {@link AbstractInstrument} speciale, inserito automaticamente all'inizio di
+ * ogni progetto REDCap, che rappresenta il "Form 1" contenente il solo campo
+ * "Record ID" (l'identificativo di record richiesto da REDCap come primo campo
+ * del primo instrument).
+ * <p>
+ * Implementata come singleton (vedi {@link #getInit()}) perché il suo contenuto
+ * non dipende da alcun parametro esterno ed è identico per tutti i progetti.
+ * Utilizzata in fase di costruzione del progetto da
+ * {@code LabRunnerService}, {@code StandardRunnerService},
+ * {@code RunnerServiceUtils} e {@code RunnerServiceHelper}.
+ *
+ * @author Gianfranco Zanotti
+ * @since 0.1.7
  */
 public class InitInstrument implements AbstractInstrument {
 
@@ -24,7 +30,11 @@ public class InitInstrument implements AbstractInstrument {
 		fields.add(Field.fromConstData("0", "form_1"));
 
 	}
-
+	
+	/**
+	 * Restituisce l'unica istanza (singleton, creata al primo utilizzo) di {@code InitInstrument}.
+	 * @return l'istanza condivisa di {@code InitInstrument}
+	 */
 	@ExcludeTrace(reason = "NON utile")
 	public static InitInstrument getInit() {
 		if (instance == null) {
@@ -35,18 +45,19 @@ public class InitInstrument implements AbstractInstrument {
 
 	@Override
 	public String getName() {
-		// TODO Auto-generated method stub
 		return this.name;
 	}
 
 	@Override
 	public List<Field> getFields() {
-		// TODO Auto-generated method stub
 		return this.fields;
 	}
-
+	
 	@Override
 	public String toString() {
-		return "InitInstrument{" + "name='" + name + '\'' + ", fields=" + fields + '}';
+	    return "InitInstrument{" +
+	            "name='" + name + '\'' +
+	            ", fields=" + fields +
+	            '}';
 	}
 }

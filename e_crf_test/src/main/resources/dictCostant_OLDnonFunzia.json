@@ -1,0 +1,82 @@
+{"firstRows":
+	{
+	"field_name": {"2": "hlt_date", "1": "lab_test", "0": "record_id"},
+	"form_name": {"2": "laboratory_data", "1": "laboratory_data", "0": "form_1"},
+	"section_header": {"2": "", "1": "", "0": ""},
+	"field_type": {"2": "text", "1": "yesno", "0": "text"},
+	"field_label": {"2": "Date", "1": "Laboratory tests performed?", "0":"Record ID"},
+	"select_choices_or_calculations": {"2": "", "1": "", "0": ""},
+	"field_note": {"2": "", "1": "", "0": ""},
+	"text_validation_type_or_show_slider_number": {"2": "date_dmy", "1": "", "0": ""},
+	"text_validation_min": {"2": "", "1": "", "0": ""},
+	"text_validation_max": {"2": "", "1": "", "0": ""},
+	"identifier": {"2": "", "1": "", "0": ""},
+	"branching_logic": {"2": "[lab_test] = '1'", "1": "", "0": ""},
+	"required_field": {"2": "", "1": "", "0": ""},
+	"custom_alignment": {"2": "RH", "1": "RH", "0": "RH"},
+	"question_number": {"2": "", "1": "", "0": ""},
+	"matrix_group_name": {"2": "", "1": "", "0": ""},
+	"matrix_ranking": {"2": "", "1": "", "0": ""},
+	"field_annotation": {"2": "", "1": "", "0": ""}
+	},
+	
+"firstRows_Init":
+	{
+	"Variable / Field Name": {"2": "hlt_date", "1": "lab_test", "0": "record_id"},
+	"Form Name": {"2": "laboratory_data", "1": "laboratory_data", "0": "form_1"},
+	"Section Header": {"2": "", "1": "", "0": ""},
+	"Field Type": {"2": "text", "1": "yesno", "0": "text"},
+	"Field Label": {"2": "Date", "1": "Laboratory tests performed?", "0":"Record ID"},
+	"Choices, Calculations, OR Slider Labels": {"2": "", "1": "", "0": ""},
+	"Field Note": {"2": "", "1": "", "0": ""},
+	"Text Validation Type OR Show Slider Number": {"2": "date_dmy", "1": "", "0": ""},
+	"Text Validation Min": {"2": "", "1": "", "0": ""},
+	"Text Validation Max": {"2": "", "1": "", "0": ""},
+	"Identifier?": {"2": "", "1": "", "0": ""},
+	"Branching Logic (Show field only if...)": {"2": "[lab_test] = '1'", "1": "", "0": ""},
+	"Required Field?": {"2": "", "1": "", "0": ""},
+	"Custom Alignment": {"2": "RH", "1": "RH", "0": "RH"},
+	"Question Number (surveys only)": {"2": "", "1": "", "0": ""},
+	"Matrix Group Name": {"2": "", "1": "", "0": ""},
+	"Matrix Ranking?": {"2": "", "1": "", "0": ""},
+	"Field Annotation": {"2": "", "1": "", "0": ""}
+	},
+
+"neutralRow":
+	{
+	"Variable / Field Name": "VAR",
+	"Form Name": "DESC_INSTRUMENT",
+	"Section Header": "",
+	"Field Type": "TYPE",
+	"Field Label": "DESC",
+	"Choices, Calculations, OR Slider Labels": "",
+	"Field Note": "(eg 1.60)",
+	"Text ValidationEG Type OR Show Slider Number": "",
+	"Text Validation Min": "",
+	"Text Validation Max": "",
+	"Identifier?": "",
+	"Branching Logic (Show field only if...)": "",
+	"Required Field?": "",
+	"Custom Alignment":"RH",
+	"Question Number (surveys only)": "",
+	"Matrix Group Name": "",
+	"Matrix Ranking?": "",
+	"Field Annotation": ""
+	},
+	
+"examSet":
+	{
+	"_01": "hematology",
+	"_02": "chemistry",
+	"_03": "urinanalisys",
+	"_04": "virology",
+	"_05": "coagulation",
+	"_06": "tumor_marker",
+	"_07": "thyroid",
+	"_08": "pregnancy",
+	"_09": "nerone"
+	},
+	
+	"String surveyVal":"1_TEST_gian"
+	}
+}

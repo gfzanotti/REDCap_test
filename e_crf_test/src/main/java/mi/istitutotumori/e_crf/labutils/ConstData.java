@@ -7,13 +7,16 @@ import java.util.List;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import mi.istitutotumori.e_crf.utils.YamlConfig;
 import mi.istitutotumori.tracing.ExcludeTrace;
 
 /**
- * Classe che gestisce i dati costanti memorizzati nel file .json. Restituisce
- * un oggetto "constants" con 3 attributi: - firstRows - neutralRow - tokenList
- * i primi 2 si riferiscono a fomrattazioni di "field" il terzo ai sottoinsiemi
- * degli esami di laboratorio
+ * Classe che gestisce i dati costanti memorizzati nel file .json.
+ * Restituisce un oggetto "constants" con 3 attributi:
+ * - firstRows
+ * - neutralRow
+ * i primi 2 si riferiscono a fomrattazioni di "field"
+ * I token API ora sono in config.yml (vedi YamlConfig)
  *
  * @author Gianfranco Zanotti
  * @version 1.0
@@ -24,8 +27,7 @@ public final class ConstData {
 	private JsonNode constants;
 	public JsonNode firstRows;
 	private JsonNode neutralRow;
-	// private JsonNode examSet;
-	private JsonNode tokenList;
+	//private JsonNode examSet;
 	// protected List<String> colNameFields = new ArrayList<>();
 
 	public ConstData() {
@@ -33,40 +35,33 @@ public final class ConstData {
 			ObjectMapper mapper = new ObjectMapper();
 			constants = mapper.readTree(is);
 		} catch (Exception e) {
-			throw new RuntimeException("Errore nel caricamento di constants.json", e);
+			throw new RuntimeException("Errore nel caricamento di dictConstants.json", e);
 		}
 		this.firstRows = constants.get("firstRows");
 		this.neutralRow = constants.get("neutralRow");
-		// this.examSet = constants.get("examSet");
-		this.tokenList = constants.get("tokenList");
+		//this.examSet = constants.get("examSet");
 	}
 
 	// ritorna tutto il file Json
-	public JsonNode getConstants() {
-		return constants;
-	}
+	public JsonNode getConstants() {return constants; }
 
 	// ritorna solo 1 oggetto del file es:
 	// {"Variable / Field Name":{"2":"hlt_date","1":"lab_test","0":"record_id"},...
-	public JsonNode getSection(String name) {
-		return constants.get(name);
-	}
+	public JsonNode getSection(String name) {return constants.get(name); }
 
 	public List<String> getColNameFields() {
 		List<String> keys = new ArrayList<>();
 		this.neutralRow.fieldNames().forEachRemaining(keys::add);
 		return keys;
 	}
-
+	/** Token del progetto (nome progetto), letto da config.yml -> progetti_api */
 	public String getToken(String nameToken) {
-		// return this.tokenList.get(nameToken).get("token").toString(); // SBAGLIATO
-		// NON restituisce la stringa contenuta nel nodo, ma l’intero JSON serializzato.
-		return this.tokenList.get(nameToken).get("token").asText();
+		return YamlConfig.getToken(nameToken);
 	}
+
 
 	/**
 	 * questo main è di TEST
-	 * 
 	 * @param args
 	 */
 
@@ -115,5 +110,5 @@ public final class ConstData {
 //		  System.out.println(prova.getToken("NuovaCRF_Bozza_base"));
 //	  
 //	  }
-	// end main
+	 // end main
 }

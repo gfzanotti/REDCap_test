@@ -48,10 +48,17 @@
 		    </PatternLayout>
 		</File>
 		
+		<!--usato per tracciare branching logic BLOCCANTI sull'intero progetto -->
+		<File name="BranchingLogicProjectBloccantiFile" fileName="_LOG/BranchingLogicProjectBloccanti.log" append="false">
+		    <PatternLayout>
+		        <Pattern>%d{yyyy-MM-dd HH:mm:ss} %-5p %c - %m%n</Pattern>
+		    </PatternLayout>
+		</File>
+		
 		<!--usato per tracciare lo stack delle chiamate -->
 		<RollingFile name="TraceFile" 
-                     fileName="logs/trace.log" 
-                     filePattern="logs/trace-%d{yyyy-MM-dd}-%i.log.gz">
+                     fileName="_LOG/trace/trace.log" 
+                     filePattern="_LOG/trace/trace-%d{yyyy-MM-dd}-%i.log.gz">
             <PatternLayout pattern="%d{HH:mm:ss.SSS} [%t] %-5level %msg%n"/>
             <Policies>
                 <TimeBasedTriggeringPolicy/>
@@ -90,6 +97,10 @@
 		
 		<Logger name="bl_Logger" level="info" additivity="false">
 		    <AppenderRef ref="BranchingLogicBloccantiFile"/>
+		</Logger>
+		
+		<Logger name="bl_LoggerProject" level="info" additivity="false">
+		    <AppenderRef ref="BranchingLogicProjectBloccantiFile"/>
 		</Logger>
 		
 		<Logger name="mi.istitutotumori.tracing" level="trace" additivity="false">

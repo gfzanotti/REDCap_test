@@ -1,0 +1,3285 @@
+──────────────────────────────────────────
+ FILE: AbstractApiRedcap.java
+──────────────────────────────────────────
+
+Classe astratta base per le chiamate alle API REDCap.
+<p>
+Gestisce in modo centralizzato:
+<ul>
+<li>la costruzione della lista di parametri {@code name=value} (i parametri {@code null}
+vengono omessi);</li>
+<li>la richiesta HTTP POST verso l'endpoint configurato in {@code config.yml}
+(chiave {@code redcap_api_url}), con verifica SSL di default;</li>
+<li>il controllo dello status HTTP: risposte non 2xx generano {@link IOException}
+(vedi KB RC-API-01 §7.1).</li>
+</ul>
+Ogni istanza è <b>monouso</b>: {@link #doPost()} va chiamato una sola volta.
+
+@author Gianfranco Zanotti
+
+private static final String DEFAULT_API_URL = "http://ad_ognuno_il_suo.it/api/";
+
+
+Costruttore con tutti i parametri previsti dalle API REDCap. Ogni parametro non
+{@code null} viene aggiunto alla richiesta POST; quelli {@code null} vengono omessi.
+
+@param token token di autenticazione API del progetto REDCap
+@param content tipo di contenuto (es. {@code record}, {@code metadata}, {@code userRole})
+@param action azione (es. {@code export}, {@code import}); omessa se {@code null}
+@param format formato della risposta (es. {@code json}, {@code csv})
+@param data payload dei dati da importare
+@param type struttura dei dati (es. {@code flat}, {@code eav}) per Export Records
+@param csvDelimiter delimitatore da usare quando {@code format=csv}
+@param records identificativo del singolo record da esportare
+@param fields nome di un singolo field da includere
+@param forms nome di un singolo instrument (variable name) da includere
+@param rawOrLabel valori "raw" o "label"
+@param exportCheckboxLabel esportare la label delle checkbox invece del valore raw
+@param rawOrLabelHeaders intestazioni "raw" o "label"
+@param exportSurveyFields includere i campi di sistema delle survey
+@param exportDataAccessGroups includere l'informazione sui Data Access Group
+@param returnFormat formato dei messaggi di errore restituiti da REDCap
+
+Aggiunge i form come array REDCap ({@code forms[0]=a&forms[1]=b...}) a partire da
+una lista di variable name separata da virgole.
+
+private static String resolveApiUrl() {
+String url = YamlConfig.getApiUrl();
+if (url == null || url.isBlank()) {
+url = DEFAULT_API_URL;
+}
+if (!url.startsWith("https://")) {
+System.out.println("### ATTENZIONE: endpoint REDCap non HTTPS (" + url + "): il token viaggia in chiaro");
+}
+return url;
+}
+
+/**
+Esegue la richiesta HTTP POST e restituisce il corpo della risposta.
+Le risorse HTTP (client e response) vengono chiuse al termine.
+
+@return corpo della risposta REDCap (JSON, CSV o XML a seconda di {@code format})
+@throws IOException se la richiesta fallisce o REDCap risponde con uno status non 2xx
+
+private String valueOf(String name) {
+for (NameValuePair p : params) {
+if (p.getName().equals(name)) {
+return p.getValue();
+}
+}
+return null;
+}
+} // end Class
+
+
+──────────────────────────────────────────
+ FILE: ApiMetaData.java
+──────────────────────────────────────────
+
+Chiamate REDCap di tipo <b>metadata</b> / <b>instrument</b>:
+<ul>
+<li>Export Metadata (Data Dictionary): {@code content=metadata}, {@code action=export};</li>
+<li>Import Metadata (Data Dictionary): {@code content=metadata}, {@code action=import}, {@code data};</li>
+<li>Export Instruments: {@code content=instrument}.</li>
+</ul>
+Tutti i parametri sono passati esplicitamente ai costruttori (nessuna dipendenza dai campi statici
+della superclasse). Il token viene letto da config.yml tramite il nome del progetto.
+
+Costruttore generale con tutti i parametri usati dalle chiamate metadata/instrument.
+Parametri non usati dalla specifica chiamata devono essere passati come {@code null}.
+
+@param token token API del progetto
+@param content {@code metadata} oppure {@code instrument}
+@param action {@code export} / {@code import}
+@param format formato della richiesta/risposta (es. {@code json})
+@param returnFormat formato dei messaggi di errore restituiti da REDCap
+@param fields eventuale singolo field da esportare
+@param forms eventuale singolo instrument (variable name) da esportare
+@param data payload per l'import (JSON o CSV)
+
+Export Metadata (data dictionary completo o di un solo instrument/field).
+Se {@code fields} e {@code forms} sono {@code null} viene esportato tutto il data dictionary.
+
+@param token token API del progetto
+@param format formato della risposta
+@param returnFormat formato dei messaggi di errore
+@param fields eventuale field
+@param forms eventuale instrument
+
+Import Metadata (data dictionary).
+
+@param token token API del progetto di destinazione
+@param format formato del payload {@code data} (es. {@code json} o {@code csv})
+@param data payload con il data dictionary da caricare
+
+Export Instruments ({@code content=instrument}): elenco di nome e label degli instrument.
+@param token token API del progetto
+@return oggetto {@code ApiMetaData} pronto per l'esecuzione della chiamata
+
+Metodo statico per estrarre l'elenco degli "Instrument" del progetto "Survey eCRF".
+@return oggetto {@code ApiMetaData} pronto per l'esecuzione della chiamata
+
+Metodo statico per estrarre solo i "metadata" di un instrument delle survey
+(punto di partenza per la costruzione di nuove eCRF).
+@param form variable name dell'instrument
+@return oggetto ApiMetaData
+
+Metodo statico per estrarre il data dictionary di TUTTI gli instrument del progetto "Survey eCRF"
+(serve per associare ogni campo al proprio instrument).
+@return oggetto {@code ApiMetaData} pronto per l'esecuzione della chiamata
+
+Metodo statico per estrarre il data dictionary completo del progetto "eCRF tools".
+@return oggetto {@code ApiMetaData} pronto per l'esecuzione della chiamata
+
+
+
+──────────────────────────────────────────
+ FILE: ApiRecord.java
+──────────────────────────────────────────
+
+Chiamata REDCap "Export Records" ({@code content=record}, {@code action=export}).
+<p>
+Due modalità (parametro {@code type}, vedi KB RC-API-01 §6):
+<ul>
+<li>{@code flat}: una riga per record (usata per il riepilogo delle survey);</li>
+<li>{@code eav}: una riga per campo ({@code record}, {@code field_name}, {@code value}),
+usata dallo strumento "Criteria".</li>
+</ul>
+Il token è quello del progetto "TEST_Survey" letto da config.yml.
+
+Costruttore generale per Export/Import Records con tutti i parametri esplicitati.
+
+@param token token API del progetto
+@param action {@code export} oppure {@code import}
+@param records identificativo del record
+@param forms variable name dell'instrument
+@param format formato della richiesta/risposta (es. {@code json})
+@param data payload per l'import (null per l'export)
+@param type {@code flat} oppure {@code eav} (null per l'import)
+
+Factory per estrarre il record delle survey in formato <b>flat</b> (una riga per record).
+@param recordId identificativo del record
+@param form variable name dell'instrument
+@return oggetto ApiRecord
+
+Factory per Import Records ({@code action=import}): inserisce/aggiorna i valori dei record.
+@param token token API del progetto di destinazione
+@param format formato del payload {@code data} (es. {@code json})
+@param data payload con i record da importare
+@return oggetto ApiRecord pronto per l'esecuzione della chiamata
+
+Factory per estrarre il record delle survey in formato <b>EAV</b> (una riga per campo),
+usato dallo strumento "Criteria".
+@param recordId identificativo del record
+@param form variable name dell'instrument
+@return oggetto ApiRecord con {@code type=eav}
+
+
+
+──────────────────────────────────────────
+ FILE: ApiService.java
+──────────────────────────────────────────
+
+Facade delle chiamate API REDCap usate dal progetto.
+<p>
+Responsabilità:
+<ul>
+<li>costruire le richieste tramite i factory delle classi {@link ApiRecord},
+{@link ApiMetaData}, {@link ApiUserRights};</li>
+<li>validare le risposte: corpo vuoto, status HTTP non 2xx (dal {@code doPost()}) e
+messaggi {@code {"error": ...}} di REDCap (KB RC-API-01 §7.2);</li>
+<li>mantenere una cache di lettura, invalidata dopo ogni import di metadata.</li>
+</ul>
+
+private static final Map<String, JsonNode> recordCache = new ConcurrentHashMap<>();
+private static final Map<String, JsonNode> metaCache = new ConcurrentHashMap<>();
+
+/**
+Export Records in formato <b>flat</b> per un singolo record/instrument (survey).
+REDCap restituisce un array con una sola riga: viene restituita la riga (oggetto JSON).
+
+@param recordId identificativo del record
+@param form variable name dell'instrument
+@return JsonNode oggetto con i valori del record (vuoto se il record non esiste)
+@throws IOException in caso di errore HTTP o di risposta REDCap con {@code error}
+
+Export Records in formato <b>EAV</b> (array di righe {@code record / field_name / value}),
+richiesto dallo strumento "Criteria".
+
+@param recordId identificativo del record
+@param form variable name dell'instrument
+@return JsonNode array EAV
+@throws IOException in caso di errore HTTP o di risposta REDCap con {@code error}
+
+Data Dictionary (metadata) di un instrument delle survey.
+@param form variable name dell'instrument
+@return JsonNode con i metadata REDCap
+@throws IOException in caso di errore HTTP o di risposta REDCap con {@code error}
+
+Data Dictionary di tutti gli instrument del progetto "Survey eCRF" (cachato).
+@return JsonNode array con i metadata di tutti i campi
+@throws IOException in caso di errore HTTP o di risposta REDCap con {@code error}
+
+Data Dictionary completo del progetto Standard "eCRF tools" (non cachato).
+@return JsonNode Data Dictionary completo
+@throws IOException in caso di errore HTTP o di risposta REDCap con {@code error}
+
+Export Instruments del progetto "Survey eCRF": restituisce i nomi (instrument_name).
+@return List&lt;String&gt; con i nomi degli instrument del progetto
+@throws IOException in caso di errore HTTP o di risposta REDCap con {@code error}
+
+Export User Roles ({@code content=userRole}) o Export Users.
+@param content tipo di contenuto (es. {@code userRole})
+@param token token del progetto; vuoto per il progetto "eCRF tools"
+@return JsonNode con i ruoli/utenti
+@throws IOException in caso di errore HTTP o di risposta REDCap con {@code error}
+
+Export Metadata/Instrument generico.
+@param token token API del progetto
+@param format {@code json} o {@code csv}
+@param returnFormat formato dei messaggi di errore
+@param fields eventuale field
+@param forms eventuale instrument
+@return {@link JsonNode} se {@code format=json}, {@link String} se {@code format=csv}
+@throws IOException in caso di errore HTTP o di risposta REDCap con {@code error}
+
+Import Metadata (data dictionary). Dopo l'import la cache dei metadata viene svuotata.
+@param token token API del progetto di destinazione
+@param format formato del payload {@code data}
+@param data payload da importare
+@return corpo della risposta REDCap (es. {@code {"count": N}})
+@throws IOException in caso di errore HTTP o di risposta REDCap con {@code error}
+
+Import Records ({@code content=record, action=import}). Dopo l'import la cache dei record
+viene svuotata.
+@param token token API del progetto di destinazione
+@param format formato del payload {@code data} (es. {@code json})
+@param data payload con i record da importare
+@return corpo della risposta REDCap (es. {@code {"count": N}})
+@throws IOException in caso di errore HTTP o di risposta REDCap con {@code error}
+
+Import User Roles ({@code action=import}).
+@param token token API del progetto di destinazione
+@param content tipo di contenuto (es. {@code userRole})
+@param format formato del payload {@code data}
+@param data payload con i ruoli da importare
+@param returnFormat formato dei messaggi di errore
+@return corpo della risposta REDCap
+@throws IOException in caso di errore HTTP o di risposta REDCap con {@code error}
+
+private static String checkBody(String response) throws IOException {
+if (response == null || response.isEmpty()) {
+throw new IOException("Empty response from API");
+}
+return response;
+}
+
+
+private static String checkImportResponse(String response, String format) throws IOException {
+checkBody(response);
+if (FORMAT_JSON.equals(format)) {
+parseJson(response);
+}
+return response;
+}
+
+
+
+
+──────────────────────────────────────────
+ FILE: ApiUserRights.java
+──────────────────────────────────────────
+
+Chiamate REDCap per la gestione dei diritti utente / ruoli ({@code content=userRole} o {@code user}).
+<ul>
+<li>Export: {@code action} omessa, risposta in {@code format};</li>
+<li>Import: {@code action=import} con {@code data} valorizzato.</li>
+</ul>
+Se il token non è indicato viene usato quello del progetto Standard "eCRF tools" (config.yml).
+
+Costruttore generale.
+@param token token API del progetto REDCap
+@param content tipo di contenuto (es. {@code userRole}, {@code user})
+@param action {@code null} per l'export, {@code import} per l'import
+@param format formato della richiesta/risposta
+@param returnFormat formato dei messaggi di errore
+@param data payload per l'import, {@code null} per l'export
+
+Costruttore per import/export: con {@code data} valorizzato la richiesta è un import
+({@code action=import}), altrimenti è un export.
+@param token token API del progetto REDCap
+@param content tipo di contenuto
+@param format formato della richiesta/risposta
+@param data payload per l'import, {@code null} per l'export
+@param returnFormat formato dei messaggi di errore
+
+Export dei "user rights" / ruoli. Se il token è vuoto usa il progetto "eCRF tools".
+@param content tipo di contenuto richiesto (es. {@code userRole})
+@param token token API del progetto; {@code null} o vuoto per il default
+@return oggetto {@code ApiUserRights} pronto per l'esecuzione della chiamata
+
+
+
+──────────────────────────────────────────
+ FILE: package-info.java
+──────────────────────────────────────────
+
+Client per le API REST di REDCap, costruito seguendo la documentazione
+ufficiale e l'ambiente "API Playground" di REDCap.
+<p>
+{@link mi.istitutotumori.apiredcap.AbstractApiRedcap} è la classe astratta base
+che gestisce i parametri comuni a tutte le chiamate (token, content, action, format, ...)
+e l'esecuzione della richiesta HTTP POST ({@code doPost()}). Le sottoclassi specializzano
+la chiamata per un determinato "content" dell'API REDCap:
+<ul>
+<li>{@link mi.istitutotumori.apiredcap.ApiMetaData} - esportazione/importazione del data dictionary
+({@code content=metadata});</li>
+<li>{@link mi.istitutotumori.apiredcap.ApiRecord} - esportazione dei record ({@code content=record});</li>
+<li>{@link mi.istitutotumori.apiredcap.ApiUserRights} - gestione dei diritti utente
+({@code content=user}, varianti su {@code content});</li>
+<li>{@link mi.istitutotumori.apiredcap.ApiService} - facciata di alto livello usata dai servizi
+applicativi per orchestrare le chiamate API necessarie ad un caso d'uso.</li>
+</ul>
+
+@author Gianfranco Zanotti
+@since 1.0
+
+
+
+──────────────────────────────────────────
+ FILE: ConfigReloadable.java
+──────────────────────────────────────────
+
+Implementata dai controller dei TAB che mantengono in memoria valori letti da config.yml,
+così il pulsante "Refresh" può ricaricarli senza riavviare l'applicazione.
+
+void reloadConfig();
+}
+
+
+──────────────────────────────────────────
+ FILE: ControllerUtilsMethod.java
+──────────────────────────────────────────
+
+Metodi statici di supporto, richiamati da {@link RootController}, per la
+gestione del tab "Help" dell'applicazione.
+<p>
+Espone {@link #showDocs()} che mostra una finestra con:
+<ul>
+<li>una scheda <b>"Manuale Utente"</b> (predefinita), un manuale HTML moderno e leggibile
+({@code /app/help/manual.html}), navigabile come una vera pagina web tramite {@link WebView};</li>
+<li>una scheda <b>"Note Tecniche (API)"</b>, che riporta l'estratto automatico dei commenti
+Javadoc dei sorgenti ({@code docs/AppDocs/javadoc.txt}, generato al volo se assente), utile
+per sviluppatori/manutentori.</li>
+</ul>
+Entrambe le schede offrono funzioni di ricerca, zoom, modalità scura, stampa ed esportazione PDF.
+
+@author Gianfranco Zanotti
+@since 0.?.? (16.07.2026)
+
+private enum State {
+
+INSIDE
+}
+
+/**
+Mostra la finestra di documentazione con due schede: il manuale utente (HTML) e le
+note tecniche (estratto Javadoc dei sorgenti, generato al volo se mancante).
+
+Costruisce la scheda "Manuale Utente": carica {@code /app/help/manual.html} in una
+{@link WebView} (navigazione web-like, stile "webapp moderna") con toolbar di ricerca,
+zoom, modalità scura, stampa ed esportazione PDF.
+
+Esegue una ricerca testuale "best effort" all'interno della pagina HTML caricata nel
+{@link WebEngine}, evidenziandone la prima occorrenza tramite {@code window.find}.
+
+Costruisce la scheda "Note Tecniche (API)": estratto Javadoc dei sorgenti, con le stesse
+funzioni di ricerca/zoom/stampa/PDF già presenti nella versione precedente.
+
+Genera il file di testo con l'estratto della Javadoc, scansionando ricorsivamente
+la cartella sorgente.
+@param file la cartella radice da cui iniziare la scansione (tipicamente {@code src})
+@param outputTxt il file di output in cui scrivere l'estratto
+@throws Exception in caso di errore di lettura/scrittura dei file
+
+Scansiona ricorsivamente una cartella (escludendo le cartelle chiamate "uml")
+ed estrae, da ogni file {@code .java} trovato, il testo dei commenti Javadoc
+({@code /** ... * /}), appendendolo al buffer di output.
+@param file il file o la cartella correntemente visitati
+@param sb il buffer in cui accumulare il testo estratto
+@throws Exception in caso di errore di lettura dei file
+
+Invia il contenuto della {@link TextArea} alla stampante di sistema, dopo aver
+mostrato il dialogo di stampa nativo.
+@param textArea l'area di testo da stampare
+
+Invia il contenuto di un qualsiasi {@link javafx.scene.Node} (es. una {@link WebView})
+alla stampante di sistema, dopo aver mostrato il dialogo di stampa nativo.
+@param node il nodo da stampare
+
+Esporta un testo in un file PDF (accanto al jar in esecuzione, nella cartella {@code docs/AppDocs}),
+con a-capo automatico e paginazione.
+@param text il testo da esportare
+@param fileName il nome del file PDF da generare (es. {@code "manuale_utente.pdf"})
+
+Estrae in pixel la dimensione del font corrente dalla proprietà CSS {@code -fx-font-size}
+impostata sull'area di testo.
+@param area l'area di testo da cui leggere lo stile
+@return la dimensione del font in pixel, oppure {@code 14} se non determinabile
+
+Legge il manuale HTML ({@code /app/help/manual.html}) dal classpath in UTF-8.
+In caso di risorsa mancante restituisce una pagina di errore visibile all'utente.
+@return il contenuto HTML del manuale
+
+
+
+──────────────────────────────────────────
+ FILE: DialogService.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: LabController.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: package-info.java
+──────────────────────────────────────────
+
+Controller JavaFX (livello "C" del pattern MVC) dell'applicazione e_crf.
+<p>
+Ogni controller è associato ad una vista FXML e coordina l'interazione tra
+l'interfaccia utente e i servizi applicativi del package
+{@link mi.istitutotumori.app.service}. Le classi principali sono:
+<ul>
+<li>{@link mi.istitutotumori.app.controller.RootController} - controller della finestra principale
+e dei tab condivisi (es. tab di aiuto/documentazione);</li>
+<li>{@link mi.istitutotumori.app.controller.StandardController} e
+{@link mi.istitutotumori.app.controller.LabController} - controller specifici per i progetti
+"standard" e "laboratorio";</li>
+<li>{@link mi.istitutotumori.app.controller.RunnerDispatcher} - instrada le richieste utente
+verso il servizio applicativo corretto;</li>
+<li>{@link mi.istitutotumori.app.controller.DialogService} e
+{@link mi.istitutotumori.app.controller.ProgressDialogFactory} - utility per dialoghi
+modali e finestre di avanzamento;</li>
+<li>{@link mi.istitutotumori.app.controller.ControllerUtilsMethod} - metodi statici di supporto
+(es. generazione/visualizzazione della documentazione Javadoc in-app);</li>
+<li>{@link mi.istitutotumori.app.controller.ResultReceiver} - callback per la ricezione asincrona
+dei risultati di elaborazione.</li>
+</ul>
+
+@author Gianfranco Zanotti
+@since 1.0
+
+
+
+──────────────────────────────────────────
+ FILE: ProgressDialogFactory.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: ResultReceiver.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: RootController.java
+──────────────────────────────────────────
+
+La classe RootController gestisce gli eventi relativi agli oggetti FXML dell'applicazione JavaFx,
+è suddivisa in diversi tab corrispondenti a processi diversi e contiene una barra degli strumenti
+minimale per uscire dall'applicazione o mostrare un help.
+FUNZIONI MINORI sono:
+- la stampa dell'help
+- salvataggio in PDF del help
+- cambio del tema
+- funzioni di zoom
+I "CONTROLLER nominali" dei tab gestiscono solo il passaggio dei parametri e le impostazioni si inizializzazione.
+
+
+
+──────────────────────────────────────────
+ FILE: RunnerDispatcher.java
+──────────────────────────────────────────
+
+Dispatch generico: in base al tipo di controller
+chiama il metodo appropriato di RunnerService.
+
+@param controller controller della tab
+@param progressUpdater callback per aggiornare la progress bar
+@return TabResult contenente messaggio o errore
+
+
+
+──────────────────────────────────────────
+ FILE: StandardController.java
+──────────────────────────────────────────
+
+Controller unico per il TAB "Standard".
+
+A seguito della rifattorizzazione (uniformazione dei TAB Standard/EotEos/QoL)
+gli Instrument del progetto NON vengono più scelti tramite singole CheckBox,
+ma letti automaticamente da un record REDCap riferito ad una survey
+(stesso meccanismo che prima era usato solo dal TAB QoL).
+
+Restano invece invariati, con i rispettivi processi/metodi:
+- il flag "add User Role" (attivo di default)
+- il flag disattivo "NEW-2"
+- la scelta del tipo di progetto (crea nuovo progetto / accoda a progetto esistente)
+
+public final boolean groupStandard;
+
+public boolean isGroupMode() {
+return groupStandard || groupCriteria;
+}
+
+@Override public String toString() {
+return "combo1=" + combo1 + ", token=" + token + ", recordId=" + recordId
++ ", surveyName=" + surveyName + ", comboSceltaProgetto=" + comboSceltaProgetto
++ ", groupStandard=" + groupStandard + ", groupCriteria=" + groupCriteria;
+}
+}
+
+@FXML
+private void initialize() {
+
+combo1Std.getItems().addAll("Salva File .csv", "Importa dati con API");
+comboSceltaProgetto.getItems().addAll("crea nuovo progetto", "accoda a progetto esistente");
+
+// Survey non attive (YAML) e popolamento della ComboBox "surveyName" (API REDCap)
+caricaSurveyDaConfig();
+
+// QUESTO COMPORTAMENTO POSSO GESTIRLO ANCHE NEL FILE FXML
+// "add User Role" attivo di default (comportamento invariato dal 25.04.2026)
+//userRole.setSelected(true);
+//userRole.setDisable(false);
+
+// flag "NEW-2" resta disattivo
+flag8.setDisable(true);
+
+// Con un gruppo di survey attivo la scelta della singola survey non è più usata
+surveyName.disableProperty().bind(
+checkGroupStandard.selectedProperty().or(checkGroupCriteria.selectedProperty()));
+}
+
+
+Legge le survey non attive dal file YAML e popola la ComboBox "surveyName"
+con le survey attive ottenute tramite API REDCap, mantenendo la selezione se possibile.
+
+
+
+──────────────────────────────────────────
+ FILE: Launcher.java
+──────────────────────────────────────────
+
+Entry-point "non-JavaFX" del jar eseguibile.
+<p>
+Quando un fat-jar/uber-jar non modulare viene lanciato con {@code java -jar}, se la classe
+indicata come {@code Main-Class} nel manifest estende direttamente
+{@link javafx.application.Application}, il launcher nativo della JVM esegue un controllo
+speciale e, non trovando il modulo {@code javafx.graphics} sul <em>module-path</em> (perché
+qui JavaFX è incluso come semplici jar sul classpath), si rifiuta di avviare l'applicazione
+stampando:
+<pre>Error: JavaFX runtime components are missing, and are required to run this application</pre>
+anche se le classi JavaFX sono effettivamente presenti ed utilizzabili.
+<p>
+La soluzione ufficiale (documentata da OpenJFX) è usare come {@code Main-Class} una classe
+"ponte" che NON estende {@link javafx.application.Application}, e che si limita a invocare il
+vero entry-point dell'applicazione JavaFX ({@link MainApp#main(String[])}). Questa classe
+assolve esattamente questo compito.
+
+@author Gianfranco Zanotti
+
+
+
+──────────────────────────────────────────
+ FILE: MainApp.java
+──────────────────────────────────────────
+
+Applicazione per la costruzione di trial clinici di ricerca che mira a ottimizzare le procedure per la creazione dei
+progetti attraverso l'applicativo open-source REDCap {@see https://redcap-int.istitutotumori.mi.it}.
+L'APP è composta da 2 "tab": "Lab" e "Standard" (quest'ultimo unifica le precedenti funzioni
+Standard/EotEos/QoL, costruendo gli Instrument leggendo i dati da un record REDCap riferito ad una survey).
+Questa classe crea il layout e carica i vari "tab".
+
+Metodo che carica un FXML (richiamato prima), crea un Tab, gli assegna il controller
+e lo aggiunge al TabPane gestito dal RootController
+
+
+
+──────────────────────────────────────────
+ FILE: package-info.java
+──────────────────────────────────────────
+
+Punto di ingresso dell'applicazione desktop JavaFX <b>e_crf</b>.
+<p>
+Contiene la classe {@link mi.istitutotumori.app.MainApp}, che avvia lo stage
+principale e carica la scena radice (FXML), e la classe di supporto
+{@link mi.istitutotumori.app.VersionUtil} per la lettura della versione
+dell'applicazione (es. da {@code pom.xml}/manifest).
+<p>
+I package figli {@link mi.istitutotumori.app.controller} e
+{@link mi.istitutotumori.app.service} contengono rispettivamente i controller
+JavaFX (MVC) e i servizi applicativi (business logic, chiamate asincrone).
+
+@author Gianfranco Zanotti
+@since 1.0
+
+
+
+──────────────────────────────────────────
+ FILE: BaseRunnerService.java
+──────────────────────────────────────────
+
+Questa classe astratta applica la logica comune del "controller" (nei vari TAB della GUI)
+
+protected static final String RECORD_ID = "record_id";
+
+protected String outputDir = System.getProperty("user.home") + "/Desktop/OutPutREDCap";
+protected String dataOggi = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
+
+
+Template method per eseguire l'operazione
+
+protected static boolean isRecordIdInstrument(AbstractInstrument inst) {
+return InitInstrument.getInit().getName().equals(inst.getName()) || "form_1".equals(inst.getName());
+}
+
+/**
+Garantisce che il field "record_id" esista una sola volta, nell'instrument del Record ID (form_1).
+Il record_id è il placeholder che identifica l'esistenza del progetto: viene rimosso da tutti
+gli altri instrument (nuovi o già presenti) e, se manca l'instrument form_1, viene aggiunto
+in testa al progetto. Gli instrument rimasti senza field vengono scartati.
+Usato da tutti i TAB che producono o accodano instrument a un progetto.
+
+
+
+──────────────────────────────────────────
+ FILE: LabRunnerService.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: package-info.java
+──────────────────────────────────────────
+
+Servizi applicativi (livello di business logic) dell'applicazione e_crf.
+<p>
+Le classi di questo package orchestrano la costruzione degli
+{@link mi.istitutotumori.e_crf.InstrumentsProj}, la validazione della
+branching logic e l'invio/esportazione dei dati, disaccoppiando i
+{@link mi.istitutotumori.app.controller controller} JavaFX dalla logica di dominio.
+<ul>
+<li>{@link mi.istitutotumori.app.service.RunnerService} - interfaccia comune ai servizi "runner";</li>
+<li>{@link mi.istitutotumori.app.service.BaseRunnerService} - implementazione base con le operazioni
+condivise (costruzione progetto, validazione, invio);</li>
+<li>{@link mi.istitutotumori.app.service.StandardRunnerService} e
+{@link mi.istitutotumori.app.service.LabRunnerService} - specializzazioni per i progetti
+"standard" e "laboratorio";</li>
+<li>{@link mi.istitutotumori.app.service.RunnerServiceUtils} e
+{@link mi.istitutotumori.app.service.RunnerServiceHelper} - metodi di supporto condivisi;</li>
+<li>{@link mi.istitutotumori.app.service.TabResult} - esito elaborazione da riportare alla UI.</li>
+</ul>
+
+@author Gianfranco Zanotti
+@since 1.0
+
+
+
+──────────────────────────────────────────
+ FILE: RunnerService.java
+──────────────────────────────────────────
+
+Questa classe applica tutta la logica "controller" del pattern MVC:
+- interpreta i parametri passati nei vari TAB/form
+- delega l'esecuzione a servizi specifici
+
+
+
+──────────────────────────────────────────
+ FILE: RunnerServiceHelper.java
+──────────────────────────────────────────
+
+Classe di "aiuto" con metodi statici usati per la gestione dei "user_role":
+- {@code ArrayNode diffById(ArrayNode, ArrayNode)}
+- {@code String serializeDiffById(ArrayNode, ArrayNode)}
+
+Metodo per il confronto e la differenza tra 2 ArrayNode,
+mi serve per upload dei "user_role" mancanti
+rispetto a quelli presenti nel progetto "tools"
+
+@param A
+@param B
+@return ArrayNode
+
+Segue e competa il metodo "diffById" restituendo una stringa (già serializzata)
+da inviare con le API
+
+@param A
+@param B
+@return String send
+@throws JsonProcessingException
+
+
+
+──────────────────────────────────────────
+ FILE: RunnerServiceUtils.java
+──────────────────────────────────────────
+
+Utility class per creare e gestire strumenti (Instruments) da progetti esistenti
+e per filtrare i data dictionary JSON.
+
+Costruttore.
+Estrae gli strumenti esistenti da un progetto tramite token e crea due progetti immutabili:
+1. gli strumenti esistenti
+2. gli strumenti da aggiungere
+
+@param token Token per estrarre gli strumenti esistenti
+@param newInstList Lista di strumenti da aggiungere (già costruiti)
+@throws Exception
+
+Costruttore alternativo con InstrumentsProjBuilder per newInstList
+
+Merge tra due progetti immutabili, restituisce un nuovo InstrumentsProj immutabile
+
+UPDATE di alcuni instrument di un progetto creato da una survey (di laboratorio),
+su un progetto già esistente ed in produzione (messo in stato "DRAFT")
+@throws Exception
+
+Factory method per creare un RunnerServiceUtils
+
+Factory method con builder per gli strumenti da aggiungere
+
+@return {@code true} se nei metadata è presente il form del Record ID ({@code form_1}, vedi {@link InitInstrument})
+
+
+
+──────────────────────────────────────────
+ FILE: StandardRunnerService.java
+──────────────────────────────────────────
+
+static final String SURVEY_INCLUSION = "survey_inclusion_criteria";
+
+static final String CRITERIA_INSTRUMENT_NAME = "Criteria";
+
+static final List<String> SURVEY_STANDARD_GROUP = List.of("survey_strumento_standard", "survey_questionnaires");
+
+25.04.2026
+aggiungo il codice per inserire i ruoli utente
+cerco di evitare di andarli a ricopiare in un progetto "sensibile"
+construendo una lista di token da evitare (letti da config.yml -> progetti_protetti)
+
+private boolean isCriteriaSurvey() {
+return SURVEY_INCLUSION.equals(params.surveyName) || SURVEY_EXCLUSION.equals(params.surveyName);
+}
+
+@Override
+protected InstrumentsProj buildInstruments() throws Exception {
+if (params.isGroupMode()) {
+return buildGroupInstruments();
+}
+
+if (isCriteriaSurvey()) {
+return buildCriteriaInstruments();
+}
+
+// Legge il record della survey (stesso meccanismo in precedenza usato solo dal TAB QoL):
+// gli Instrument del progetto vengono determinati dai dati del record, non più da CheckBox statiche.
+JsonNode surveyJson = ApiService.getSurveyRecord(params.recordId, params.surveyName);
+
+// Estrae i nomi degli instrument selezionati nella survey
+List<String> instrumentNames = extractInstrumentNames(surveyJson);
+
+// Ottenere metadata degli strumenti standard
+JsonNode jsonMetadataStd = ApiService.getStandardToolsMetadata();
+
+returnApi.info("***  JsonNode Tools Standard  ***");
+if (jsonMetadataStd != null && returnApi.isInfoEnabled()) {
+returnApi.info("%s%n".formatted(jsonMetadataStd.toPrettyString()));
+}
+
+// Usare il Builder di InstrumentsProj
+InstrumentsProjBuilder builder = new InstrumentsProjBuilder();
+
+// creo il primo instrument INIT
+builder.addInstrument(InstrumentFactory.createInstrument("init", "init"));
+
+addStandardInstruments(builder, instrumentNames, jsonMetadataStd);
+
+// Costruire InstrumentsProj
+return builder.build();
+}
+
+/**
+Procedura standard per ciascun instrument indicato: se presente nei metadata degli
+strumenti standard viene aggiunto come instrument "standard".
+
+Gestione centralizzata (checkbox): UNA sola estrazione dei valori di configurazione dal
+progetto sorgente, riutilizzata da:
+<ul>
+<li>instrument "configuration survey" (tutti i valori tranne quelli di survey_lab_data);</li>
+<li>gruppo "strumento standard + questionari" (procedura standard, per ogni survey presente);</li>
+<li>gruppo "criteri inclusione/esclusione" (procedura criteri, per ogni survey presente).</li>
+</ul>
+
+private final List<String> variabiliTroppoLunghe = new ArrayList<>();
+
+private final List<String> strumentiScartati = new ArrayList<>();
+private String riepilogoGruppi = "";
+
+private InstrumentsProj buildGroupInstruments() throws Exception {
+// 1) estrazione unica
+SurveyConfigSnapshot snapshot = SurveyConfigSnapshot.fetch(params.recordId);
+
+InstrumentsProjBuilder builder = new InstrumentsProjBuilder();
+builder.addInstrument(InstrumentFactory.createInstrument("init", "init"));
+
+// 2) instrument di configurazione (nome da config.yml, variabili normalizzate e filtrate)
+String configName = YamlConfig.getString(KEY_CONFIG_INSTRUMENT);
+if (configName == null || configName.isBlank()) {
+throw new IllegalStateException("Chiave mancante in config.yml: " + KEY_CONFIG_INSTRUMENT);
+}
+// Se config.yml contiene la lista dei field name (chiave uguale al nome dell'instrument),
+// l'instrument viene costruito solo con quei field; lista vuota -> comportamento standard.
+List<String> whitelist = YamlConfig.getStringList(configName);
+List<String> configFields = snapshot.configurationFieldNames();
+List<String> tooLong = snapshot.fieldNamesTooLong();
+if (!whitelist.isEmpty()) {
+configFields = configFields.stream().filter(whitelist::contains).toList();
+tooLong = tooLong.stream().filter(whitelist::contains).toList();
+}
+variabiliTroppoLunghe.addAll(tooLong);
+builder.addInstrument(InstrumentFactory.createInstrument("configsurvey", configName, configFields));
+
+StringBuilder riepilogo = new StringBuilder();
+
+// 3) gruppo strumento standard + questionari
+if (params.groupStandard) {
+Set<String> instrumentNames = new LinkedHashSet<>();
+for (String survey : SURVEY_STANDARD_GROUP) {
+if (snapshot.hasSurvey(survey)) {
+instrumentNames.addAll(extractInstrumentNames(snapshot.fieldsOfForm(survey)));
+riepilogo.append("  - ").append(survey).append("\n");
+} else {
+surveyNonTrovate.add(survey);
+}
+}
+JsonNode jsonMetadataStd = ApiService.getStandardToolsMetadata();
+addStandardInstruments(builder, instrumentNames, jsonMetadataStd);
+}
+
+// 4) gruppo criteri inclusione / esclusione
+if (params.groupCriteria) {
+ArrayNode criteriaRows = JsonNodeFactory.instance.arrayNode();
+for (String survey : SURVEY_CRITERIA_GROUP) {
+if (snapshot.hasSurvey(survey)) {
+String group = SURVEY_INCLUSION.equals(survey) ? "ic" : "ec";
+criteriaRows.addAll(filterCriteriaRows(snapshot.fieldsOfFormAsEav(survey), group));
+riepilogo.append("  - ").append(survey).append("\n");
+} else {
+surveyNonTrovate.add(survey);
+}
+}
+AbstractInstrument criteria = InstrumentFactory.createInstrument("criteria", CRITERIA_INSTRUMENT_NAME, criteriaRows);
+if (!criteria.getFields().isEmpty()) {
+builder.addInstrument(criteria);
+}
+}
+
+riepilogoGruppi = riepilogo.toString();
+return builder.build();
+}
+
+
+/**
+Costruisce il progetto con il solo instrument "Criteria" relativo alla survey selezionata:
+- "survey_inclusion_criteria" -> criteri di inclusione (ic_*)
+- "survey_exclusion_criteria" -> criteri di esclusione (ec_*)
+Il progetto risultante (INIT + Criteria) viene poi accodato o usato come nuovo progetto
+dal flusso comune (processInstrumentMerge / handleOutput).
+
+Restituisce solo le righe dell'export long (field_name / value) il cui field_name
+appartiene al gruppo indicato, es. "ic" -> ic_present, ic_1, ic_2, ...
+
+Estrae i nomi degli instrument dal record della survey.
+
+Generalizza i due meccanismi di estrazione usati in precedenza nei TAB STD e QoL
+(vedi TestBuildProjFromSurvey_2):
+- campi "checkbox" nella forma "xxx___nomeInstrument" = "1" (stile QoL)
+- campi diretti "nomeInstrument" = "1" (stile STD), esclusi i campi "which..."
+
+Merge tra progetto esistente e nuovi instrument.
+Come nella creazione di un nuovo progetto, gli instrument da accodare hanno la precedenza:
+se un field_name è già presente nel progetto esistente (es. ic_* / ec_* presenti nell'instrument
+di configurazione creato in precedenza), viene tolto dall'instrument esistente e mantenuto
+nel nuovo instrument (es. Criteria). Fanno eccezione i campi di record_id, sempre preservati.
+Gli instrument esistenti rimasti senza field vengono scartati.
+
+Elimina i field_name presenti in più instrument del progetto, mantenendo la prima occorrenza.
+L'instrument di configurazione viene esaminato per ultimo: è il più generico e quindi
+perde i doppioni (es. ic_*, ec_*, adverse_events, sae) a favore di Criteria e degli standard.
+I nomi eliminati vengono riportati in {@link #getAdditionalInfo()}.
+
+
+
+──────────────────────────────────────────
+ FILE: SurveyConfigSnapshot.java
+──────────────────────────────────────────
+
+Estrazione UNICA dei valori di configurazione di tutte le survey dal progetto sorgente.
+<p>
+Contiene:
+<ul>
+<li>il record (export flat, tutti gli instrument) con i valori delle survey, già privato
+dei valori dell'instrument {@value #LAB_SURVEY};</li>
+<li>la mappa "campo -> instrument" (dal data dictionary del progetto sorgente), necessaria
+per sapere a quale survey appartiene ciascun valore estratto.</li>
+</ul>
+Viene creato una sola volta per esecuzione e poi riutilizzato da tutte le procedure.
+
+static final String LAB_SURVEY = "survey_lab_data";
+
+
+private final JsonNode record;
+
+Esegue l'estrazione (una sola chiamata per il record e una per i metadata).
+
+@param recordId record da estrarre dal progetto sorgente
+@throws IOException in caso di errore di comunicazione con l'API
+@throws IllegalArgumentException se il record non esiste
+
+String formOf(String key) {
+int idx = key.indexOf("___");
+String base = idx > 0 ? key.substring(0, idx) : key;
+return formByField.get(base);
+}
+
+
+ObjectNode fieldsOfForm(String form) {
+ObjectNode result = JsonNodeFactory.instance.objectNode();
+Iterator<Map.Entry<String, JsonNode>> it = record.fields();
+while (it.hasNext()) {
+Map.Entry<String, JsonNode> entry = it.next();
+if (form.equals(formOf(entry.getKey()))) {
+result.set(entry.getKey(), entry.getValue());
+}
+}
+return result;
+}
+
+/**
+@return i valori dell'instrument indicato nel formato EAV ({@code field_name} / {@code value}),
+richiesto dalla logica dei criteri.
+
+Nomi delle variabili da inserire nell'instrument di configurazione: tutti i valori estratti
+appartenenti a un instrument del progetto, ESCLUSO {@value #LAB_SURVEY} e il record_id.
+I nomi sono normalizzati (vedi {@link #normalize(String)}), privi di doppioni e con al
+massimo {@value #MAX_FIELD_NAME_LENGTH} caratteri (le variabili più lunghe sono in
+{@link #fieldNamesTooLong()}).
+
+List<String> fieldNamesTooLong() {
+List<String> names = new ArrayList<>();
+for (String name : normalizedConfigurationNames()) {
+if (name.length() > MAX_FIELD_NAME_LENGTH) {
+names.add(name);
+}
+}
+return names;
+}
+
+/**
+Nomi normalizzati e senza doppioni (ordine di apparizione nel record), esclusi
+{@value #LAB_SURVEY} e record_id.
+
+Rende il nome compatibile con REDCap: REDCap non ammette il triplo underscore ("___"),
+usato per i checkbox ("campo___opzione"), quindi viene sostituito con un singolo "_".
+
+
+
+──────────────────────────────────────────
+ FILE: TabResult.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: VersionUtil.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: AbstractInstrument.java
+──────────────────────────────────────────
+
+Interfaccia comune a tutti gli "Strumenti" (Instrument, cioè i singoli "form"
+di un progetto REDCap), ciascuno composto da un nome e da una lista di {@link Field}.
+<p>
+Sfrutta i metodi {@code default} di Java 8+ per fornire, a partire dai soli
+metodi astratti {@link #getName()} e {@link #getFields()}, operazioni di
+convenienza condivise da tutte le implementazioni (aggiunta/ricerca di campi,
+estrazione dell'elenco dei nomi di variabile).
+
+@author Gianfranco Zanotti
+
+String getName();
+
+
+Aggiunge un singolo {@link Field} alla lista dei campi dell'Instrument.
+@param f il campo da aggiungere
+
+Aggiunge più {@link Field} alla lista dei campi dell'Instrument.
+@param fs la lista di campi da aggiungere
+
+Cerca un campo per nome.
+@param fieldName il nome del campo (variabile) da cercare
+@return il {@link Field} corrispondente, oppure {@code null} se non trovato
+
+default List<String> getVariableNameSet() {
+return getFields().stream()
+.map(Field::getFieldName)
+.toList();
+}
+
+/**
+Valida la branching_logic di tutti i field dell'instrument rispetto alle variabili disponibili.
+Se la branching_logic contiene variabili non disponibili, viene spostata nel field_annotation.
+@param availableVariables lista di nomi di variabili disponibili nel progetto
+
+
+
+──────────────────────────────────────────
+ FILE: ConfigurationSurveyInstrument.java
+──────────────────────────────────────────
+
+{@link AbstractInstrument} per l'instrument di configurazione delle survey ("configuration survey").
+<p>
+Costruito dinamicamente a partire dai nomi delle variabili estratte dal record sorgente
+(Variable / Field Name). Ogni campo viene creato con {@code field_type = text}.
+
+static final String FIELD_TYPE = "text";
+
+private final String name;
+private final List<Field> fields = new ArrayList<>();
+
+/**
+@param name       nome dell'instrument (Form Name)
+@param fieldNames nomi delle variabili estratte dal record sorgente
+
+
+
+──────────────────────────────────────────
+ FILE: ConfLabDataInstrument.java
+──────────────────────────────────────────
+
+COSTRUTTORE:
+1. itera sulle istanze "firstRows" del file  dictFirstRows.json
+2. richiama metodo fromJsonFileValues(ConstData constants, String rowValue) della classe Field
+3. aggiunge la riga (field) della tabella innestata degli esami, metodo field4HtmlNestedTable(wl.htmlNestedTable)
+4. itero sull'array esteso dei parametri per i campi dei singoli esami, metodo otherLabItems(item, wl.sqlRout, sql)
+
+ne faccio 2 versioni con il method chaining. la prima con 2 parametri e la seconda senza parametri
+
+@param recordId
+@param form (nome della survey)
+@param name
+@throws Exception
+
+Metodo usato dal metodo statico fieldLabBuilder() per aggiungere la 4 riga (field)
+@param wl
+
+Metodo usato dal metodo statico fieldLabBuilder() per le righe (fields) di tutte le istanze dei singoli esami.
+Viene applicato iterando sull'array esteso (item) e crea i fields aggiungendo le stringhe SQL
+
+@param wl
+
+
+
+──────────────────────────────────────────
+ FILE: CriteriaInstrument.java
+──────────────────────────────────────────
+
+{@link AbstractInstrument} per lo strumento "Criteria" (criteri di esclusione
+e di inclusione).
+<p>
+Input: l'array JSON restituito dall'export record dell'API REDCap, nel formato
+long {@code [{ "record": "10", "field_name": "ec_1", "value": "..." }, ...]}.
+<p>
+Regole di costruzione dei {@link Field}:
+<ul>
+<li>{@code fieldName} = {@code field_name} dell'export (es. {@code ec_1}, {@code ic_4})</li>
+<li>{@code fieldLabel} = {@code value} dell'export (testo del criterio)</li>
+<li>{@code fieldType} = {@code "yesno"} (tipo Yes/No di REDCap, senza select choices)</li>
+<li>{@code formName} = nome dell'instrument passato al costruttore</li>
+</ul>
+Gestione dei flag di presenza: un gruppo di criteri ("ec" o "ic") viene incluso
+solo se il relativo flag {@code ec_present} / {@code ic_present} ha valore {@code "1"}.
+I flag {@code *_present} non vengono mai trasformati in field.
+Eventuali duplicati di {@code field_name} (es. export di più record) vengono
+ignorati: resta la prima occorrenza.
+
+@author Gianfranco Zanotti
+
+static final String FIELD_TYPE = "yesno";
+
+static final String PRESENT_FLAG = "1";
+
+private final String name;
+private final List<Field> fields = new ArrayList<>();
+
+/**
+Costruisce l'instrument a partire dall'export record REDCap.
+
+@param name    nome dell'instrument (Form Name), es. "Criteria"
+@param records array JSON dell'export (campi {@code record}, {@code field_name}, {@code value})
+
+Crea il {@link Field} di un singolo criterio.
+
+private static String getText(JsonNode node, String key) {
+if (node == null || !node.has(key) || node.get(key).isNull()) {
+return "";
+}
+return node.get(key).asText().trim();
+}
+
+@Override
+public String getName() {
+return name;
+}
+
+@Override
+public List<Field> getFields() {
+return this.fields;
+}
+
+@Override
+public String toString() {
+return "Instrument :   ***  %s  ***;%n %s".formatted(getName(), fields);
+}
+} // end class
+
+
+──────────────────────────────────────────
+ FILE: Field.java
+──────────────────────────────────────────
+
+Classe "Field" che copia la costruzione logica dei "field" di REDCap è
+presente la mappatura tra i nomi usati da REDCap e quelli usati in questo
+codice
+
+Questo metodo mi serve per mantenere la formattazione voluta da REDCap nei
+valori dei campi deserializzati soprattutto nei campi particolari come
+"selectChoicesOrCalculations" e "fieldLabel"
+
+@param value
+@return
+
+Metodo factory che restituisce una copia del Field con la branching_logic
+validata rispetto alle variabili disponibili.
+Se la branching_logic contiene variabili non disponibili, viene spostata
+nel field_annotation.
+
+NOTA: per la validazione di un intero progetto (più Instrument/Field) usare
+{@link mi.istitutotumori.e_crf.InstrumentsProj#validateAllBranchingLogic()},
+che esegue la validazione UNA SOLA VOLTA su tutti i field, con la lista
+completa delle variabili di progetto. Questo metodo per singolo Field resta
+utile per i test o per validazioni puntuali al di fuori del flusso di progetto.
+
+Applica un {@link BranchingLogicValidator.BranchingResult} già calcolato,
+restituendo una copia del Field con branching_logic/field_annotation aggiornati.
+Centralizzato qui per evitare di ricalcolare la validazione più volte
+(usato da {@link #validateBranchingLogic(List)} e da
+{@code BranchingLogicValidator.validateProject(...)}).
+
+Crea un FieldBuilder pre-popolato con tutti i valori di questo Field
+TRANNE branchingLogic e fieldAnnotation, che vengono impostati dai chiamanti
+a seconda del caso d'uso (validazione, ripristino da annotation, ecc.).
+Riduce la duplicazione tra i vari metodi "copy with modification".
+
+Utility per mergiare due annotazioni
+
+Se la branchingLogic è vuota ma l'annotation contiene la logica originale
+(es. è stata precedentemente spostata lì), questo metodo restituisce
+una copia del Field con la branchingLogic ripristinata prendendo l'ultima
+porzione dell'annotation che contiene espressioni REDCap (contiene '[').
+Se non c'è nulla da ripristinare, ritorna this.
+
+Metodo factory per la costruzione dei field da oggetto ConstData, inserisce i
+valori dei fields iniziali (utile nel caso dell'Instrument di laboratorio)
+
+@param row
+@param overrideFormName
+@return dati di un "field"
+
+
+
+──────────────────────────────────────────
+ FILE: InitInstrument.java
+──────────────────────────────────────────
+
+{@link AbstractInstrument} speciale, inserito automaticamente all'inizio di
+ogni progetto REDCap, che rappresenta il "Form 1" contenente il solo campo
+"Record ID" (l'identificativo di record richiesto da REDCap come primo campo
+del primo instrument).
+<p>
+Implementata come singleton (vedi {@link #getInit()}) perché il suo contenuto
+non dipende da alcun parametro esterno ed è identico per tutti i progetti.
+Utilizzata in fase di costruzione del progetto da
+{@code LabRunnerService}, {@code StandardRunnerService},
+{@code RunnerServiceUtils} e {@code RunnerServiceHelper}.
+
+@author Gianfranco Zanotti
+@since 0.1.7
+
+Restituisce l'unica istanza (singleton, creata al primo utilizzo) di {@code InitInstrument}.
+@return l'istanza condivisa di {@code InitInstrument}
+
+
+
+──────────────────────────────────────────
+ FILE: InstrumentFactory.java
+──────────────────────────────────────────
+
+Factory per la creazione degli {@link AbstractInstrument} concreti
+({@link LabInstrument}, {@link ConfLabDataInstrument}, {@link StandardInstrument},
+{@link InitInstrument}), a partire da un tipo testuale e da parametri variabili.
+<p>
+Centralizza la logica di dispatch/costruzione in modo che i chiamanti
+(es. {@link InstrumentsProjBuilder}) non debbano conoscere i dettagli
+costruttivi delle singole implementazioni.
+
+@author Gianfranco Zanotti
+
+Crea un {@link AbstractInstrument} in base al tipo richiesto.
+
+@param type "lab" / "laboratory", "configlabdata", "standard" / "std", "criteria", "init"
+@param name nome dello strumento (Form Name)
+@param params parametri opzionali specifici del tipo di instrument
+@return l'{@link AbstractInstrument} pronto all'uso
+@throws Exception in caso di errore nella costruzione dello specifico instrument
+@throws IllegalArgumentException se il tipo o i parametri non sono validi
+
+Costruisce lo strumento "Criteria" a partire dall'array JSON dell'export record REDCap.
+Richiede esattamente un parametro di tipo {@link JsonNode}.
+
+Costruisce lo strumento di configurazione delle survey.
+Richiede esattamente un parametro: la lista dei nomi delle variabili ({@code List<String>}).
+
+
+
+──────────────────────────────────────────
+ FILE: InstrumentsProj.java
+──────────────────────────────────────────
+
+Rappresenta un intero progetto REDCap, composto da più {@link AbstractInstrument}.
+<p>
+Il costruttore è package-private: l'istanza va costruita obbligatoriamente
+tramite {@link InstrumentsProjBuilder}.
+
+@author Gianfranco Zanotti
+
+InstrumentsProj() {
+this.instruments = new ArrayList<>();
+}
+
+// Factory per ottenere il builder
+//    public static InstrumentsProjBuilder builder() {
+//        return new InstrumentsProjBuilder();
+//    }
+
+/**
+Aggiunge uno strumento al progetto.
+@param inst l'{@link AbstractInstrument} da aggiungere
+
+Rimuove dal progetto il primo {@link AbstractInstrument} con il nome indicato.
+@param name il nome (Form Name) dell'instrument da rimuovere
+@return {@code true} se un instrument è stato rimosso
+
+public List<AbstractInstrument> getInstruments() {
+return Collections.unmodifiableList(instruments);
+}
+
+
+void reset() {
+instruments.clear();
+}
+
+/**
+Valida la branching_logic di tutti i field di tutti gli instruments del progetto.
+Se la branching_logic contiene variabili non disponibili nel progetto,
+viene spostata nel field_annotation.
+
+Questo metodo dovrebbe essere chiamato dopo che tutti gli instruments sono stati aggiunti al progetto.
+
+@return una mappa {@code nome instrument -> insieme di variabili rimosse}, per i soli
+instruments in cui sono state rilevate e rimosse variabili non valide
+
+
+
+──────────────────────────────────────────
+ FILE: InstrumentsProjBuilder.java
+──────────────────────────────────────────
+
+Builder fluente per la costruzione di un {@link InstrumentsProj}.
+<p>
+Permette di aggiungere instruments già costruiti, oppure di delegarne la
+creazione a {@link InstrumentFactory}, e di costruire in un'unica chiamata
+un intero "bundle" di instruments standard a partire da un insieme di nomi
+e da un {@link com.fasterxml.jackson.databind.JsonNode JsonNode} di metadata.
+
+@author Gianfranco Zanotti
+
+public InstrumentsProjBuilder() {
+this.project = new InstrumentsProj();
+}
+
+/**
+Aggiunge un AbstractInstrument già costruito
+
+Crea e aggiunge uno strumento tramite la factory
+@param type tipo di instrument ("lab", "standard", ecc.)
+@param name nome dello strumento
+@param params parametri opzionali per il costruttore
+
+Aggiunge una lista di instruments già esistenti
+
+Costruisce il bundle standard da nomi, recordId e JsonNode
+Funziona con LabInstrument e StandardInstrument
+
+Costruisce l'oggetto finale InstrumentsProj.
+
+NOTA: qui NON viene più eseguita la validazione della branching_logic.
+In precedenza veniva rieseguita ad OGNI chiamata di build() (anche più volte
+per lo stesso "progetto" durante le fasi di merge/aggiornamento), risultando
+dispersiva e ridondante. Ora la validazione va eseguita UNA SOLA VOLTA sul
+progetto COMPLETO, subito prima dell'invio (CSV o API/doPost), tramite
+{@link InstrumentsProj#validateAllBranchingLogic()}.
+Vedi BaseRunnerService.execute().
+
+Reset del builder
+
+
+
+──────────────────────────────────────────
+ FILE: LabInstrument.java
+──────────────────────────────────────────
+
+Classe di costruzione dello strumento di laboratorio, di complessità maggiore rispetto agli strumenti standard.
+Si appoggia alle classi di utilità per la costruzione dei metadati dei vari campi.
+
+COSTRUTTORE:
+1. itera sulle istanze "firstRows" del file  dictFirstRows.json
+2. richiama metodo fromJsonFileValues(ConstData constants, String rowValue) della classe Field
+3. aggiunge la riga (field) della tabella innestata degli esami, metodo field4HtmlNestedTable(wl.htmlNestedTable)
+4. itero sull'array esteso dei parametri per i campi dei singoli esami, metodo otherLabItems(item, wl.sqlRout, sql)
+
+ne faccio 2 versioni con il method chaining. la prima con 2 parametri e la seconda senza parametri
+
+@param recordId
+@param form (nome della survey)
+@param name_formName
+@throws Exception
+
+Metodo usato dal metodo statico fieldLabBuilder() per aggiungere la 4 riga (field)
+@param wl
+
+Metodo usato dal metodo statico fieldLabBuilder() per le righe (fields) di tutte le istanze dei singoli esami.
+Viene applicato iterando sull'array esteso (item) e crea i fields aggiungendo le stringhe SQL
+@param wl
+
+
+
+──────────────────────────────────────────
+ FILE: ConstData.java
+──────────────────────────────────────────
+
+Classe che gestisce i dati costanti memorizzati nel file .json.
+Restituisce un oggetto "constants" con 3 attributi:
+- firstRows
+- neutralRow
+i primi 2 si riferiscono a fomrattazioni di "field"
+I token API ora sono in config.yml (vedi YamlConfig)
+
+@author Gianfranco Zanotti
+@version 1.0
+@since 2025-10-15
+
+public String getToken(String nameToken) {
+return YamlConfig.getToken(nameToken);
+}
+
+
+/**
+questo main è di TEST
+@param args
+
+
+
+──────────────────────────────────────────
+ FILE: HtmlNestedTableBuilder.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: package-info.java
+──────────────────────────────────────────
+
+Classi di supporto specifiche per la gestione dei dati di laboratorio
+({@code laboratory_data}) all'interno del progetto REDCap.
+<p>
+Contiene le costanti dei nomi di campo ({@link mi.istitutotumori.e_crf.labutils.ConstData}),
+la costruzione delle strutture dati di lavoro ({@link mi.istitutotumori.e_crf.labutils.WorkingDataBuilder},
+{@link mi.istitutotumori.e_crf.labutils.WorkingLists}) e la generazione di tabelle HTML annidate
+per la visualizzazione degli esami di laboratorio ({@link mi.istitutotumori.e_crf.labutils.HtmlNestedTableBuilder}).
+
+@author Gianfranco Zanotti
+@since 1.0
+
+
+
+──────────────────────────────────────────
+ FILE: WorkingDataBuilder.java
+──────────────────────────────────────────
+
+Nella classe WorkingDataBuilder gestisco/creo queste strutture utili
+nella formazione dei fields dell'Istrument "laboratorio":
+- un array List iniziale di appoggio: [[wbc_01 (chiave), wbc ( ), WBC (descrizione), Lab test (sottoinsieme esami)],...]
+- un array List "esteso": [[wbc_01 (chiave), wbc ( ), WBC (descrizione), Lab test (sottoinsieme esami)],...]
+- un array per creare il field della nested table di REDCap
+- una String per il codice SQL dei valori Rout degli esami
+- una String per il codice Html della tabella annidata
+Imposto la classe FINAL perchè uso i setter per costruire gli attributi.
+Faccio così poiche questi attributi devono essere costruiti prendondo le inforamzioni dalle API di REDCap ed
+in sostanza non si prevedono modifiche -> uso la logica dei setter come se fossero dei builder
+
+METODI BUILDER (setter)
+prendo i dati della selezione esami dalla API REDCap,
+devo fornire il # di record a cui ci si riferisce e il Forms
+poi estraggo con API i dati "metadata dictionary", fornisco solo il Form
+@param jsonRecord
+@param jsonMetadata
+@return
+
+creo la lista delle scelte = "1"
+
+VERIFICO che la chiave dei valori = "1" nelle ultime 3 posizioni abbia una stringa del tipo "_XY"
+dove X e Y sono carattere qualsiasi dversi da "_" e nella quartultima posizione non abbia "_",
+poichè "__XY" potrebbe essere un nome di variabile creata in automatico da REDCap
+
+
+
+──────────────────────────────────────────
+ FILE: WorkingLists.java
+──────────────────────────────────────────
+
+Per la Stringa "sqlFieldMinMaxUnit" che iterando su arrayEsteso di volta in volta mi crea l'sql dei singoli field
+restituisco un metodo statico che ingloba i parametri costanti di sqlTableProject e sqlTableDictionary
+ma che richiede un campo Stringa sull'iterazione
+
+COSTRUTTORE
+@param recordId
+@param form
+@throws Exception
+
+
+
+──────────────────────────────────────────
+ FILE: package-info.java
+──────────────────────────────────────────
+
+Modello di dominio dell'applicazione e_crf.
+<p>
+Contiene le astrazioni e le implementazioni concrete degli <b>Instrument</b>
+(i singoli "form" di un progetto REDCap) e dei relativi <b>Field</b>, oltre
+all'oggetto {@link mi.istitutotumori.e_crf.InstrumentsProj} che rappresenta
+l'intero progetto REDCap (insieme di Instrument).
+<p>
+Le classi principali del package sono:
+<ul>
+<li>{@link mi.istitutotumori.e_crf.AbstractInstrument} - interfaccia comune a tutti gli Instrument;</li>
+<li>{@link mi.istitutotumori.e_crf.Field} - rappresenta un singolo campo (variabile) di un Instrument;</li>
+<li>{@link mi.istitutotumori.e_crf.StandardInstrument}, {@link mi.istitutotumori.e_crf.LabInstrument},
+{@link mi.istitutotumori.e_crf.ConfLabDataInstrument}, {@link mi.istitutotumori.e_crf.InitInstrument}
+- implementazioni concrete di Instrument per i diversi casi d'uso;</li>
+<li>{@link mi.istitutotumori.e_crf.InstrumentFactory} - factory per la creazione degli Instrument
+in base ad un tipo testuale;</li>
+<li>{@link mi.istitutotumori.e_crf.InstrumentsProj} e {@link mi.istitutotumori.e_crf.InstrumentsProjBuilder}
+- rappresentano, rispettivamente, il progetto REDCap completo e il builder fluente per costruirlo.</li>
+</ul>
+
+@author Gianfranco Zanotti
+@since 1.0
+
+
+
+──────────────────────────────────────────
+ FILE: package-info.java
+──────────────────────────────────────────
+
+Contratto di "sanitizzazione" applicato ai valori dei campi ({@code Field})
+prima del loro utilizzo (export CSV/JSON, invio tramite API REDCap).
+<p>
+L'unica astrazione del package, {@link mi.istitutotumori.e_crf.sanitize.SanitizerApi},
+definisce le operazioni che una classe deve implementare per ripulire/normalizzare
+i propri dati testuali (es. rimozione di caratteri di controllo, normalizzazione
+degli spazi, escaping per CSV/JSON).
+
+@author Gianfranco Zanotti
+@since 1.0
+
+
+
+──────────────────────────────────────────
+ FILE: SanitizerApi.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: StandardInstrument.java
+──────────────────────────────────────────
+
+Classe per la costruzione degli "Instrument Standard".
+
+
+
+──────────────────────────────────────────
+ FILE: BranchingLogicSyntaxValidator.java
+──────────────────────────────────────────
+
+Validatore di SINTASSI per le espressioni di {@code branching_logic} di REDCap.
+<p>
+A differenza di {@link BranchingLogicValidator} (che verifica solo l'ESISTENZA
+delle variabili referenziate rispetto ad una lista di variabili disponibili),
+questa classe valuta la correttezza GRAMMATICALE dell'espressione:
+<ul>
+<li>bilanciamento di parentesi tonde {@code ( )} e quadre {@code [ ]}</li>
+<li>bilanciamento di apici singoli/doppi per le stringhe letterali</li>
+<li>operatori logici {@code and} / {@code or} / {@code not} (case-insensitive)</li>
+<li>operatori di confronto {@code = <> < > <= >=}</li>
+<li>riferimenti a campo singoli {@code [fieldName]} oppure con scoping di evento
+{@code [event_name][fieldName]}</li>
+<li>chiamate a funzione note (es. {@code datediff(...)}) con controllo del numero
+di argomenti attesi</li>
+</ul>
+I nomi di campo e di evento vengono validati rispetto a due liste fornite dal
+chiamante ({@code validFieldNames} e {@code validEventNames}); esiste inoltre un
+insieme di nomi "riservati" REDCap (es. {@code event-name}) sempre accettati.
+
+public static final Set<String> RESERVED_FIELD_NAMES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+"event-name", "survey-complete", "user-dag-label", "record-dag-label",
+"previous-event-name", "previous-instance", "current-instance"
+)));
+
+
+Crea un validatore sintattico che conosce l'insieme di nomi di campo
+e di evento validi nel contesto corrente (progetto REDCap).
+
+@param validFieldNames lista dei nomi di campo (variable_name) validi, può essere {@code null}
+@param validEventNames lista dei nomi di evento validi, può essere {@code null}
+
+public record SyntaxResult(boolean valid, List<String> errors, List<String> warnings) {
+public static SyntaxResult ok() {
+return new SyntaxResult(true, List.of(), List.of());
+}
+}
+
+// ==================================================================
+// TOKENIZER
+// ==================================================================
+
+private enum TokType { VAR, STRING, NUMBER, LPAREN, RPAREN, COMMA, CMP, AND, OR, NOT, TRUE, FALSE, IDENT, EOF }
+
+private record Token(TokType type, String text, int pos) {}
+
+private static final Pattern TOK_PATTERN = Pattern.compile(
+"\\s+"
++ "|(?<VAR>\\[[^\\]\\[]*\\])"
++ "|(?<STR>'[^']*'|\"[^\"]*\")"
++ "|(?<NUM>-?\\d+(?:\\.\\d+)?)"
++ "|(?<CMP><>|<=|>=|=|<|>)"
++ "|(?<LP>\\()"
++ "|(?<RP>\\))"
++ "|(?<COMMA>,)"
++ "|(?<WORD>[A-Za-z_][A-Za-z0-9_]*)"
++ "|(?<UNKNOWN>.)"
+);
+
+private List<Token> tokenize(String input, List<String> errors) {
+List<Token> tokens = new ArrayList<>();
+Matcher m = TOK_PATTERN.matcher(input);
+while (m.find()) {
+if (m.group().isBlank()) {
+continue; // spazi/whitespace: ignorati
+}
+int pos = m.start();
+if (m.group("VAR") != null) {
+tokens.add(new Token(TokType.VAR, m.group("VAR"), pos));
+} else if (m.group("STR") != null) {
+tokens.add(new Token(TokType.STRING, m.group("STR"), pos));
+} else if (m.group("NUM") != null) {
+tokens.add(new Token(TokType.NUMBER, m.group("NUM"), pos));
+} else if (m.group("CMP") != null) {
+tokens.add(new Token(TokType.CMP, m.group("CMP"), pos));
+} else if (m.group("LP") != null) {
+tokens.add(new Token(TokType.LPAREN, "(", pos));
+} else if (m.group("RP") != null) {
+tokens.add(new Token(TokType.RPAREN, ")", pos));
+} else if (m.group("COMMA") != null) {
+tokens.add(new Token(TokType.COMMA, ",", pos));
+} else if (m.group("WORD") != null) {
+String w = m.group("WORD");
+switch (w.toLowerCase()) {
+case "and" -> tokens.add(new Token(TokType.AND, w, pos));
+case "or" -> tokens.add(new Token(TokType.OR, w, pos));
+case "not" -> tokens.add(new Token(TokType.NOT, w, pos));
+case "true" -> tokens.add(new Token(TokType.TRUE, w, pos));
+case "false" -> tokens.add(new Token(TokType.FALSE, w, pos));
+default -> tokens.add(new Token(TokType.IDENT, w, pos));
+}
+} else {
+errors.add("Carattere non valido alla posizione " + pos + ": '" + m.group() + "'");
+}
+}
+tokens.add(new Token(TokType.EOF, "", input.length()));
+return tokens;
+}
+
+/**
+Sostituisce con spazi il contenuto delle stringhe letterali (tra apici),
+in modo da poter contare parentesi/quadre "reali" ignorando quelle
+eventualmente presenti dentro un letterale stringa.
+
+Valida la sintassi della branching_logic fornita.
+Una branching_logic nulla o vuota è considerata valida (nessun vincolo).
+
+
+
+──────────────────────────────────────────
+ FILE: BranchingLogicValidator.java
+──────────────────────────────────────────
+
+Valida l'intero progetto REDCap rappresentato da una lista di AbstractInstrument.
+Per ogni Field di ogni Instrument esegue la validazione della branching_logic
+usando la lista globale delle variabili del progetto. Se un Field viene modificato
+dalla validazione (branching logic spostata in annotation), viene sostituito nella
+lista dei fields dell'instrument.
+
+Restituisce una mappa (instrumentName -> set di variabili rimosse) utile per report/log.
+
+Valida il progetto. Se restoreFromAnnotation è true, prima ripristina
+eventuali branching logic salvate in field_annotation e poi riesegue
+la validazione su tutto il progetto con la lista completa delle variabili.
+
+
+
+──────────────────────────────────────────
+ FILE: CsvSerializer.java
+──────────────────────────────────────────
+
+Serializzatore CSV minimale: converte una tabella (lista di righe, ciascuna
+lista di celle testuali) in una stringa CSV, applicando il quoting/escaping
+RFC 4180 (doppio apice raddoppiato) a ciascuna cella.
+<p>
+Escluso dal tracciamento automatico ({@link ExcludeTrace}) perché invocato
+molto frequentemente e privo di interesse diagnostico.
+
+@author Gianfranco Zanotti
+
+Serializza l'intera tabella in formato CSV (una riga di output per riga di input,
+terminata da {@code \n}).
+@param table la tabella da serializzare, come lista di righe (lista di celle)
+@return la rappresentazione CSV della tabella
+
+Serializza una singola riga, effettuando l'escaping di ogni cella e
+unendo i valori con la virgola come separatore.
+@param row la riga (lista di celle) da serializzare
+@return la riga CSV risultante
+
+Applica il quoting CSV (RFC 4180) ad un singolo valore: racchiude il
+valore tra doppi apici e raddoppia ogni doppio apice interno.
+@param value il valore da sottoporre ad escaping (può essere {@code null})
+@return il valore tra doppi apici, pronto per l'inserimento in una riga CSV
+
+
+
+──────────────────────────────────────────
+ FILE: CsvWriter.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: InstrumentCsvBuilder.java
+──────────────────────────────────────────
+
+Imposta il set delle variabili eliminate (report) generato esternamente dalla validazione
+del progetto. Viene usato da facades come SerializeInst2CsvString per esporre il report.
+
+
+
+──────────────────────────────────────────
+ FILE: JsonUtils.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: package-info.java
+──────────────────────────────────────────
+
+Classi di utilità per la validazione e la serializzazione degli Instrument/Field
+del modello {@link mi.istitutotumori.e_crf}.
+<p>
+Il package raggruppa due famiglie di funzionalità:
+<ul>
+<li><b>Validazione della branching logic</b>: {@link mi.istitutotumori.e_crf.utils.BranchingLogicValidator}
+verifica l'esistenza delle variabili referenziate nella {@code branching_logic} rispetto all'insieme
+di variabili disponibili nel progetto, mentre
+{@link mi.istitutotumori.e_crf.utils.BranchingLogicSyntaxValidator} ne verifica la correttezza
+grammaticale (parentesi, operatori, funzioni note, ecc.);</li>
+<li><b>Serializzazione</b>: {@link mi.istitutotumori.e_crf.utils.CsvWriter},
+{@link mi.istitutotumori.e_crf.utils.CsvSerializer}, {@link mi.istitutotumori.e_crf.utils.JsonUtils},
+{@link mi.istitutotumori.e_crf.utils.InstrumentCsvBuilder},
+{@link mi.istitutotumori.e_crf.utils.SerializeInst2CsvString} e
+{@link mi.istitutotumori.e_crf.utils.SerializeInst2JsonString} convertono gli Instrument in formato
+CSV o JSON pronto per l'importazione/esportazione tramite le API REDCap.</li>
+</ul>
+
+@author Gianfranco Zanotti
+@since 1.0
+
+
+
+──────────────────────────────────────────
+ FILE: SerializeInst2CsvString.java
+──────────────────────────────────────────
+
+PATTERN Facade
+
+
+
+──────────────────────────────────────────
+ FILE: SerializeInst2JsonString.java
+──────────────────────────────────────────
+
+Classe con metodi statici per la conversione delle strutture dati
+- da un arrray di liste dell'instrument.getField ad una stringa con oggetti Json
+- da un oggetto JsonNode ad un file .csv
+
+
+@param instruments
+@return
+@throws Exception
+
+Applica la sanitizzazione:
+- converte null in ""
+- converte NBSP in &nbsp; (se già lo fai in cleanString)
+
+
+
+──────────────────────────────────────────
+ FILE: YamlConfig.java
+──────────────────────────────────────────
+
+//public static final String PROGETTO_SURVEY = "TEST_Survey";
+//public static final String PROGETTO_ECRF_TOOLS = "TEST_Tools";
+public static final String PROGETTO_SURVEY = "Survey produzione";
+public static final String PROGETTO_ECRF_TOOLS = "Tools produzione";
+
+private static Path defaultConfigPath() {
+Path baseDir = Paths.get(System.getProperty("user.dir"));
+return baseDir.resolve(CONFIG_DIR).resolve(CONFIG_FILE);
+}
+
+private static Map<String, Object> loadConfig() {
+return loadConfig(defaultConfigPath());
+}
+
+private static Map<String, Object> loadConfig(Path configPath) {
+Yaml yaml = new Yaml(new SafeConstructor(new LoaderOptions()));
+
+try (InputStream input = new FileInputStream(configPath.toFile())) {
+Map<String, Object> config = yaml.load(input);
+return config != null ? config : Collections.emptyMap();
+} catch (Exception e) {
+throw new RuntimeException("Errore durante la lettura del file YAML", e);
+}
+}
+
+public static Set<String> getSurveyNonAttive() {
+return getSurveyNonAttive(defaultConfigPath());
+}
+
+
+Restituisce il token API del progetto indicato dal nome (chiave di "progetti_api").
+
+public static String getString(String key) {
+Object value = loadConfig().get(key);
+return value != null ? value.toString() : null;
+}
+
+
+public static String getProgettoDefault() {
+return (String) loadConfig().get(KEY_PROGETTO_DEFAULT);
+}
+
+/**
+URL dell'endpoint REDCap API (chiave "redcap_api_url" di config.yml).
+@return URL configurata, oppure {@code null} se la chiave non è presente
+
+Restituisce i token dei progetti "protetti" (elencati in "progetti_protetti"),
+più la stringa vuota.
+
+
+
+──────────────────────────────────────────
+ FILE: ExcludeTrace.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: package-info.java
+──────────────────────────────────────────
+
+Infrastruttura di tracciamento (logging) trasversale basata su AspectJ.
+<p>
+{@link mi.istitutotumori.tracing.TraceAspect} è un aspetto che intercetta
+l'esecuzione dei metodi dell'applicazione per registrarne ingresso/uscita
+(e relativi parametri/esito) nel log applicativo, senza richiedere codice
+di logging esplicito all'interno dei singoli metodi. L'annotazione
+{@link mi.istitutotumori.tracing.ExcludeTrace} permette di escludere
+selettivamente metodi o classi dal tracciamento automatico (es. metodi
+invocati molto frequentemente o privi di interesse diagnostico).
+
+@author Gianfranco Zanotti
+@since 1.0
+
+
+
+──────────────────────────────────────────
+ FILE: TraceAspect.java
+──────────────────────────────────────────
+
+Pointcut base: intercetta tutti i metodi nel package mi.istitutotumori
+Esclude automaticamente il package tracing e le classi AspectJ
+
+REGOLE DI ESCLUSIONE - Aggiungi qui i metodi/classi da escludere
+
+Esempi:
+- !execution(* mi.istitutotumori.model..*(..))  -> esclude tutto il package model
+- !execution(* mi.istitutotumori.dto..*(..))    -> esclude tutto il package dto
+- !execution(* mi.istitutotumori.dao.UserDao.findAll(..)) -> esclude un metodo specifico
+- !execution(* mi.istitutotumori.utils.StringUtils.*(..)) -> esclude una classe intera
+
+Pointcut combinato: applica le regole di esclusione alla base
+
+
+
+──────────────────────────────────────────
+ FILE: CallGraphPuml.java
+──────────────────────────────────────────
+
+Tool di sviluppo (eseguibile da riga di comando tramite {@link #main(String[])})
+che analizza i sorgenti {@code .java} in {@code src/main/java} con <i>JavaParser</i>
+e genera un call-graph (chi chiama chi, a livello di metodo) in formato PlantUML,
+scritto in {@code target/callgraph.puml}.
+
+@author Gianfranco Zanotti
+@see utility_uml.Uml_2
+
+Punto di ingresso del tool: analizza tutti i file {@code .java} sotto {@code src/main/java}
+e scrive il call-graph risultante in {@code target/callgraph.puml}.
+@param args non utilizzati
+@throws Exception in caso di errore di parsing o di scrittura del file di output
+
+
+
+──────────────────────────────────────────
+ FILE: package-info.java
+──────────────────────────────────────────
+
+Strumenti di sviluppo (non distribuiti in produzione) per la generazione
+automatica di diagrammi UML/PlantUML e call-graph a partire dal codice
+sorgente del progetto, tramite la libreria <i>JavaParser</i>.
+<p>
+<b>Nota di manutenzione</b>: le classi {@link utility_uml.Uml},
+{@link utility_uml.Uml_0}, {@link utility_uml.Uml_1} e {@link utility_uml.Uml_2}
+rappresentano versioni evolutive dello stesso generatore di diagrammi delle classi
+(ognuna aggiunge funzionalità rispetto alla precedente: risoluzione dei tipi,
+esclusione package, raggruppamento per package, ecc.). Sono mantenute a scopo
+storico/di confronto; per nuovi sviluppi si raccomanda di usare/estendere solo
+la versione più recente ({@link utility_uml.Uml_2}) e di rimuovere le altre
+non appena non sono più necessarie, per evitare duplicazione di codice.
+{@link utility_uml.CallGraphPuml} genera invece un call-graph (chi chiama chi)
+in formato PlantUML.
+<p>
+Queste classi espongono un metodo {@code main} e vengono eseguite manualmente
+durante lo sviluppo; non sono parte dell'applicazione runtime e_crf.
+
+@author Gianfranco Zanotti
+@since 1.0
+
+
+
+──────────────────────────────────────────
+ FILE: Uml.java
+──────────────────────────────────────────
+
+Tool di sviluppo (eseguibile tramite {@code main}) per la generazione di un
+diagramma delle classi in formato PlantUML a partire dai sorgenti del progetto,
+tramite <i>JavaParser</i> e il relativo <i>symbol solver</i>.
+<p>
+Versione iniziale della famiglia di generatori UML del progetto; superata dalle
+versioni successive ({@link utility_uml.Uml_0}, {@link utility_uml.Uml_1},
+{@link utility_uml.Uml_2}). Mantenuta a scopo storico/di confronto.
+
+@author Gianfranco Zanotti
+@see utility_uml.Uml_2
+
+
+
+──────────────────────────────────────────
+ FILE: Uml_0.java
+──────────────────────────────────────────
+
+Tool di sviluppo (eseguibile tramite {@code main}) per la generazione di un
+diagramma delle classi PlantUML a partire dai sorgenti del progetto.
+<p>
+Evoluzione di {@link utility_uml.Uml}: aggiunge, tra l'altro, ordinamento
+deterministico delle classi/relazioni. Superata dalle versioni successive
+({@link utility_uml.Uml_1}, {@link utility_uml.Uml_2}); mantenuta a scopo
+storico/di confronto.
+
+@author Gianfranco Zanotti
+@see utility_uml.Uml_2
+
+
+
+──────────────────────────────────────────
+ FILE: Uml_1.java
+──────────────────────────────────────────
+
+Tool di sviluppo (eseguibile tramite {@code main}) per la generazione di un
+diagramma delle classi PlantUML a partire dai sorgenti del progetto.
+<p>
+Evoluzione di {@link utility_uml.Uml_0}: introduce l'esclusione di package
+specifici (es. controller/UI) dal diagramma generato. Superata dalla versione
+successiva ({@link utility_uml.Uml_2}); mantenuta a scopo storico/di confronto.
+
+@author Gianfranco Zanotti
+@see utility_uml.Uml_2
+
+
+
+──────────────────────────────────────────
+ FILE: Uml_2.java
+──────────────────────────────────────────
+
+Tool di sviluppo (eseguibile tramite {@code main}) per la generazione di un
+diagramma delle classi PlantUML a partire dai sorgenti del progetto.
+<p>
+Versione più recente e completa della famiglia di generatori UML del progetto
+(vedi {@link utility_uml.Uml}, {@link utility_uml.Uml_0}, {@link utility_uml.Uml_1}):
+raggruppa le classi per package e tiene traccia del package di appartenenza
+tramite la classe di supporto interna {@link ClassInfo}.
+<p>
+Si raccomanda di utilizzare/estendere solo questa versione per nuovi sviluppi.
+
+@author Gianfranco Zanotti
+
+private static class ClassInfo {
+String name;
+ClassOrInterfaceDeclaration declaration;
+String packageName;
+
+ClassInfo(String name, ClassOrInterfaceDeclaration declaration, String packageName) {
+this.name = name;
+this.declaration = declaration;
+this.packageName = packageName;
+}
+}
+
+// Mappa: nome classe -> ClassInfo
+private static final Map<String, ClassInfo> classInfoMap = new HashMap<>();
+private static final Set<String> relations = new LinkedHashSet<>();
+private static final Map<String, Set<String>> inheritanceHierarchy = new HashMap<>();
+
+// Lista dei package da escludere
+private static final Set<String> excludedPackages = new HashSet<>(Arrays.asList(
+"com.example.uml",
+"mi.istitutotumori.app.controller",
+"mi.istitutotumori.app.model",
+"mi.istitutotumori.app"
+));
+
+// Mappa per raggruppare classi per package
+private static final Map<String, Set<String>> packageToClasses = new HashMap<>();
+
+private static JavaParserFacade javaTypeSolver;
+
+public static void main(String[] args) throws Exception {
+
+if (args.length < 2) {
+System.out.println("USO: java UmlWithPackages <directory-sorgente> <output.puml>");
+System.out.println("Package esclusi automaticamente:");
+for (String pkg : excludedPackages) {
+System.out.println("  - " + pkg);
+}
+return;
+}
+
+Path srcDir = Paths.get(args[0]);
+Path output = Paths.get(args[1]);
+
+System.out.println("Analisi in corso...");
+System.out.println("Package esclusi dall'analisi:");
+for (String pkg : excludedPackages) {
+System.out.println("  - " + pkg);
+}
+
+setupSymbolSolver(srcDir);
+scanAllJavaFiles(srcDir);
+
+// Costruisci la mappa package -> classi
+buildPackageMap();
+
+System.out.println("\nPackage trovati:");
+for (String pkg : packageToClasses.keySet()) {
+System.out.println("  - " + pkg + " (" + packageToClasses.get(pkg).size() + " classi)");
+}
+
+buildInheritanceHierarchy();
+analyzeInheritedRelationships();
+analyzeDirectRelationships();
+analyzeMethodCalls();
+
+writePlantUMLWithPackages(output);
+
+System.out.println("\nDiagramma UML generato: " + output.toAbsolutePath());
+System.out.println("Classi analizzate: " + classInfoMap.size());
+System.out.println("Relazioni trovate: " + relations.size());
+}
+
+// ----------------------------------------------------
+// SYMBOL SOLVER
+// ----------------------------------------------------
+private static void setupSymbolSolver(Path srcDir) {
+CombinedTypeSolver typeSolver = new CombinedTypeSolver(
+new ReflectionTypeSolver(),
+new JavaParserTypeSolver(srcDir.toFile())
+);
+
+ParserConfiguration config = new ParserConfiguration()
+.setSymbolResolver(new JavaSymbolSolver(typeSolver))
+.setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_17);
+
+StaticJavaParser.setConfiguration(config);
+
+javaTypeSolver = JavaParserFacade.get(typeSolver);
+}
+
+// ----------------------------------------------------
+// SCANSIONE FILE .java
+// ----------------------------------------------------
+private static void scanAllJavaFiles(Path root) throws IOException {
+Files.walk(root)
+.filter(f -> f.toString().endsWith(".java"))
+.filter(f -> !isInExcludedPackage(f))
+.forEach(Uml_2::parseClass);
+}
+
+private static boolean isInExcludedPackage(Path javaFile) {
+try {
+String packageName = getPackageNameFromFile(javaFile);
+if (packageName == null) {
+return false;
+}
+
+// Controlla se il package è nella lista degli esclusi
+for (String excludedPkg : excludedPackages) {
+if (packageName.equals(excludedPkg) || packageName.startsWith(excludedPkg + ".")) {
+System.out.println("File escluso: " + javaFile + " (package: " + packageName + ")");
+return true;
+}
+}
+
+return false;
+
+} catch (IOException e) {
+System.err.println("Errore lettura file: " + javaFile);
+return false;
+}
+}
+
+private static String getPackageNameFromFile(Path javaFile) throws IOException {
+String content = Files.readString(javaFile);
+int packageIndex = content.indexOf("package ");
+if (packageIndex == -1) {
+return null; // File senza package
+}
+
+int endOfLine = content.indexOf(";", packageIndex);
+if (endOfLine == -1) {
+return null;
+}
+
+return content.substring(packageIndex + 8, endOfLine).trim();
+}
+
+private static void parseClass(Path file) {
+try {
+CompilationUnit cu = StaticJavaParser.parse(file);
+String packageName = cu.getPackageDeclaration()
+.map(pkg -> pkg.getNameAsString())
+.orElse("default");
+
+// Verifica se il package è escluso
+for (String excludedPkg : excludedPackages) {
+if (packageName.equals(excludedPkg) || packageName.startsWith(excludedPkg + ".")) {
+return; // Salta questo file
+}
+}
+
+// Aggiungi tutte le classi/interfacce del file
+cu.findAll(ClassOrInterfaceDeclaration.class)
+.forEach(c -> {
+String className = c.getNameAsString();
+classInfoMap.put(className, new ClassInfo(className, c, packageName));
+});
+
+} catch (Exception e) {
+System.err.println("Errore parsing: " + file + " -> " + e.getMessage());
+}
+}
+
+// ----------------------------------------------------
+// COSTRUISCI MAPPA PACKAGE -> CLASSI
+// ----------------------------------------------------
+private static void buildPackageMap() {
+for (ClassInfo classInfo : classInfoMap.values()) {
+String packageName = classInfo.packageName;
+packageToClasses.computeIfAbsent(packageName, k -> new HashSet<>())
+.add(classInfo.name);
+}
+}
+
+// ----------------------------------------------------
+// GERARCHIA DI EREDITARIETÀ
+// ----------------------------------------------------
+private static void buildInheritanceHierarchy() {
+for (ClassInfo classInfo : classInfoMap.values()) {
+String className = classInfo.name;
+
+inheritanceHierarchy.put(className, new HashSet<>());
+ClassOrInterfaceDeclaration c = classInfo.declaration;
+
+// Aggiungi superclassi dirette
+for (ClassOrInterfaceType ext : c.getExtendedTypes()) {
+String superClass = ext.getNameAsString();
+inheritanceHierarchy.get(className).add(superClass);
+propagateInheritance(className, superClass);
+}
+}
+}
+
+private static void propagateInheritance(String child, String parent) {
+if (inheritanceHierarchy.containsKey(parent)) {
+for (String grandParent : inheritanceHierarchy.get(parent)) {
+inheritanceHierarchy.get(child).add(grandParent);
+propagateInheritance(child, grandParent);
+}
+}
+}
+
+// ----------------------------------------------------
+// ANALIZZA RELAZIONI
+// ----------------------------------------------------
+private static void analyzeInheritedRelationships() {
+for (ClassInfo classInfo : classInfoMap.values()) {
+String className = classInfo.name;
+ClassOrInterfaceDeclaration c = classInfo.declaration;
+
+analyzeFieldsForRelationships(className, c.getFields());
+
+if (inheritanceHierarchy.containsKey(className)) {
+for (String superClass : inheritanceHierarchy.get(className)) {
+ClassInfo parentInfo = classInfoMap.get(superClass);
+if (parentInfo != null) {
+analyzeFieldsForRelationships(className, parentInfo.declaration.getFields());
+}
+}
+}
+}
+}
+
+private static void analyzeDirectRelationships() {
+for (ClassInfo classInfo : classInfoMap.values()) {
+analyzeFieldsForRelationships(classInfo.name, classInfo.declaration.getFields());
+}
+}
+
+private static void analyzeFieldsForRelationships(String className, List<FieldDeclaration> fields) {
+for (FieldDeclaration f : fields) {
+try {
+ResolvedType resolvedType = javaTypeSolver.getType(f.getElementType());
+List<String> targetTypes = new ArrayList<>();
+
+if (resolvedType.isReferenceType()) {
+ResolvedReferenceType refType = resolvedType.asReferenceType();
+
+if (refType.typeParametersValues().size() > 0) {
+for (ResolvedType typeParam : refType.typeParametersValues()) {
+if (typeParam.isReferenceType()) {
+String typeName = typeParam.asReferenceType().getQualifiedName();
+String simpleName = extractSimpleName(typeName);
+
+if (classInfoMap.containsKey(simpleName)) {
+targetTypes.add(simpleName);
+}
+}
+}
+} else {
+String typeName = refType.getQualifiedName();
+String simpleName = extractSimpleName(typeName);
+
+if (classInfoMap.containsKey(simpleName)) {
+targetTypes.add(simpleName);
+}
+}
+}
+
+for (String target : targetTypes) {
+if (target.equals(className)) continue;
+
+boolean isCollection = isCollectionType(f.getElementType());
+boolean isFinal = f.isFinal();
+boolean isPrivate = f.isPrivate();
+String fieldName = getFieldName(f);
+
+String inheritedNote = "";
+ClassInfo classInfo = classInfoMap.get(className);
+if (classInfo != null && !classInfo.declaration.getFields().contains(f)) {
+inheritedNote = " (inherited)";
+}
+
+if (isCollection && isFinal) {
+relations.add(className + " *-- \"*\" " + target + " : " + fieldName + inheritedNote);
+} else if (isCollection) {
+relations.add(className + " \"1\" --> \"*\" " + target + " : " + fieldName + inheritedNote);
+} else if (isFinal && isPrivate) {
+relations.add(className + " *-- " + target + " : " + fieldName + inheritedNote);
+} else {
+relations.add(className + " --> " + target + " : " + fieldName + inheritedNote);
+}
+}
+
+} catch (Exception e) {
+// Fallback
+try {
+String typeStr = f.getElementType().toString();
+if (typeStr.contains("<") && typeStr.contains(">")) {
+int start = typeStr.indexOf('<') + 1;
+int end = typeStr.lastIndexOf('>');
+if (start < end) {
+String innerType = typeStr.substring(start, end).trim();
+if (innerType.contains("<")) innerType = innerType.substring(0, innerType.indexOf('<'));
+if (innerType.contains(",")) innerType = innerType.substring(0, innerType.indexOf(','));
+innerType = innerType.trim();
+
+if (classInfoMap.containsKey(innerType) && !innerType.equals(className)) {
+boolean isCollection = isCollectionType(f.getElementType());
+boolean isFinal = f.isFinal();
+String fieldName = getFieldName(f);
+
+if (isCollection && isFinal) {
+relations.add(className + " *-- \"*\" " + innerType + " : " + fieldName);
+} else if (isCollection) {
+relations.add(className + " \"1\" --> \"*\" " + innerType + " : " + fieldName);
+} else {
+relations.add(className + " --> " + innerType + " : " + fieldName);
+}
+}
+}
+} else if (classInfoMap.containsKey(typeStr) && !typeStr.equals(className)) {
+boolean isFinal = f.isFinal();
+boolean isPrivate = f.isPrivate();
+String fieldName = getFieldName(f);
+
+if (isFinal && isPrivate) {
+relations.add(className + " *-- " + typeStr + " : " + fieldName);
+} else {
+relations.add(className + " --> " + typeStr + " : " + fieldName);
+}
+}
+} catch (Exception e2) {
+// Ignora
+}
+}
+}
+}
+
+private static String extractSimpleName(String qualifiedName) {
+if (qualifiedName.contains(".")) {
+return qualifiedName.substring(qualifiedName.lastIndexOf('.') + 1);
+}
+return qualifiedName;
+}
+
+private static boolean isCollectionType(Type type) {
+String typeStr = type.toString();
+return typeStr.contains("List<") || typeStr.contains("Set<") ||
+typeStr.contains("Collection<") || typeStr.contains("Map<") ||
+typeStr.contains("ArrayList<") || typeStr.contains("HashSet<") ||
+typeStr.contains("LinkedList<") || typeStr.contains("Vector<");
+}
+
+private static String getFieldName(FieldDeclaration f) {
+if (f.getVariables().size() > 0) {
+return f.getVariables().get(0).getNameAsString();
+}
+return "";
+}
+
+// ----------------------------------------------------
+// CHIAMATE DI METODO
+// ----------------------------------------------------
+private static void analyzeMethodCalls() {
+for (ClassInfo classInfo : classInfoMap.values()) {
+String caller = classInfo.name;
+
+classInfo.declaration.findAll(MethodCallExpr.class).forEach(call -> {
+try {
+ResolvedMethodDeclaration decl = javaTypeSolver.solve(call).getCorrespondingDeclaration();
+String targetClass = decl.declaringType().getClassName();
+
+if (classInfoMap.containsKey(targetClass) && !targetClass.equals(caller)) {
+relations.add(caller + " ..> " + targetClass + " : calls");
+}
+} catch (Exception ignored) {}
+});
+}
+}
+
+// ----------------------------------------------------
+// OUTPUT PLANTUML CON PACKAGE
+// ----------------------------------------------------
+private static void writePlantUMLWithPackages(Path output) throws IOException {
+try (BufferedWriter w = Files.newBufferedWriter(output)) {
+
+w.write("@startuml\n");
+w.write("skinparam classAttributeIconSize 0\n");
+w.write("skinparam linetype ortho\n");
+w.write("skinparam nodesep 50\n");
+w.write("skinparam ranksep 50\n");
+w.write("skinparam packageBackgroundColor #E6F3FF\n");
+w.write("skinparam packageBorderColor #3399FF\n");
+w.write("skinparam packageFontColor #003366\n\n");
+
+// 1. DEFINISCI I PACKAGE
+w.write("' ====================================\n");
+w.write("' PACKAGE\n");
+w.write("' ====================================\n\n");
+
+// Crea una mappa per ordinare i package per profondità
+Map<String, Integer> packageDepth = new HashMap<>();
+for (String pkg : packageToClasses.keySet()) {
+packageDepth.put(pkg, pkg.split("\\.").length);
+}
+
+// Ordina i package dalla radice alle foglie
+List<String> sortedPackages = new ArrayList<>(packageToClasses.keySet());
+sortedPackages.sort((p1, p2) -> {
+int depthCompare = Integer.compare(packageDepth.get(p1), packageDepth.get(p2));
+if (depthCompare != 0) return depthCompare;
+return p1.compareTo(p2);
+});
+
+// Scrivi i package
+for (String pkg : sortedPackages) {
+String packageDisplayName = pkg.equals("default") ? "Default Package" : pkg;
+w.write("package \"" + packageDisplayName + "\" {\n");
+
+// Scrivi le classi di questo package
+for (String className : packageToClasses.get(pkg)) {
+ClassInfo classInfo = classInfoMap.get(className);
+if (classInfo != null) {
+writeClassInPackage(w, classInfo);
+}
+}
+
+w.write("}\n\n");
+}
+
+// 2. EREDITARIETÀ E IMPLEMENTAZIONI (fuori dai package per visibilità)
+w.write("' ====================================\n");
+w.write("' EREDITARIETÀ E IMPLEMENTAZIONI\n");
+w.write("' ====================================\n\n");
+
+for (ClassInfo classInfo : classInfoMap.values()) {
+String className = classInfo.name;
+ClassOrInterfaceDeclaration c = classInfo.declaration;
+
+for (ClassOrInterfaceType ext : c.getExtendedTypes()) {
+String superClass = ext.getNameAsString();
+if (classInfoMap.containsKey(superClass)) {
+w.write(superClass + " <|-- " + className + "\n");
+}
+}
+
+for (ClassOrInterfaceType impl : c.getImplementedTypes()) {
+String interfaceName = impl.getNameAsString();
+if (classInfoMap.containsKey(interfaceName)) {
+w.write(interfaceName + " <|.. " + className + "\n");
+}
+}
+}
+
+// 3. RELAZIONI TRA CLASSI
+w.write("\n' ====================================\n");
+w.write("' RELAZIONI TRA CLASSI\n");
+w.write("' ====================================\n\n");
+
+for (String r : relations) {
+w.write(r + "\n");
+}
+
+// 4. LEGENDA E NOTE
+w.write("\n' ====================================\n");
+w.write("' LEGENDA\n");
+w.write("' ====================================\n");
+w.write("legend right\n");
+w.write("  | Colore - Simbolo | Significato |\n");
+w.write("  |<#E6F3FF>| Package |\n");
+w.write("  |--|Associazione|\n");
+w.write("  |*--|Composizione|\n");
+w.write("  |o--|Aggregazione|\n");
+w.write("  |<--|Ereditarietà|\n");
+w.write("  |<..|Implementazione|\n");
+w.write("  |..>|Dipendenza (chiamata)|\n");
+w.write("endlegend\n\n");
+
+w.write("@enduml\n");
+}
+}
+
+private static void writeClassInPackage(BufferedWriter w, ClassInfo classInfo) throws IOException {
+ClassOrInterfaceDeclaration c = classInfo.declaration;
+String name = classInfo.name;
+
+if (c.isInterface()) {
+w.write("  interface " + name + " <<interface>> {\n");
+} else if (c.isAbstract()) {
+w.write("  abstract class " + name + " <<abstract>> {\n");
+} else {
+w.write("  class " + name + " {\n");
+}
+
+// CAMPI (solo i primi 3 per leggibilità)
+int fieldCount = 0;
+for (FieldDeclaration f : c.getFields()) {
+if (fieldCount < 3) {
+String fieldType = f.getElementType().toString();
+String fieldName = f.getVariables().get(0).getNameAsString();
+String visibility = getVisibility(f);
+w.write("    " + visibility + fieldType + " " + fieldName + "\n");
+fieldCount++;
+} else {
+w.write("    ...\n");
+break;
+}
+}
+
+// METODI (solo i primi 3 per leggibilità)
+int methodCount = 0;
+for (MethodDeclaration m : c.getMethods()) {
+if (methodCount < 3) {
+String visibility = getMethodVisibility(m);
+w.write("    " + visibility + m.getNameAsString() + "()\n");
+methodCount++;
+} else {
+w.write("    ...\n");
+break;
+}
+}
+
+w.write("  }\n");
+}
+
+// Versione alternativa con meno dettagli nelle classi (più compatta)
+@SuppressWarnings("unused")
+private static void writePlantUMLCompact(Path output) throws IOException {
+try (BufferedWriter w = Files.newBufferedWriter(output)) {
+
+w.write("@startuml\n");
+w.write("skinparam classAttributeIconSize 0\n");
+w.write("skinparam linetype ortho\n");
+w.write("skinparam nodesep 30\n");
+w.write("skinparam ranksep 30\n");
+w.write("hide empty members\n");
+w.write("hide circle\n\n");
+
+// PACKAGE
+for (String pkg : packageToClasses.keySet()) {
+String packageDisplayName = pkg.equals("default") ? "Default Package" : pkg;
+w.write("package \"" + packageDisplayName + "\" {\n");
+
+for (String className : packageToClasses.get(pkg)) {
+ClassInfo classInfo = classInfoMap.get(className);
+if (classInfo != null) {
+ClassOrInterfaceDeclaration c = classInfo.declaration;
+
+if (c.isInterface()) {
+w.write("  interface " + className + "\n");
+} else if (c.isAbstract()) {
+w.write("  abstract class " + className + "\n");
+} else {
+w.write("  class " + className + "\n");
+}
+}
+}
+
+w.write("}\n\n");
+}
+
+// RELAZIONI
+for (String r : relations) {
+w.write(r + "\n");
+}
+
+// EREDITARIETÀ
+for (ClassInfo classInfo : classInfoMap.values()) {
+String className = classInfo.name;
+ClassOrInterfaceDeclaration c = classInfo.declaration;
+
+for (ClassOrInterfaceType ext : c.getExtendedTypes()) {
+String superClass = ext.getNameAsString();
+if (classInfoMap.containsKey(superClass)) {
+w.write(superClass + " <|-- " + className + "\n");
+}
+}
+}
+
+w.write("\n@enduml\n");
+}
+}
+
+private static String getVisibility(FieldDeclaration f) {
+if (f.isPublic()) return "+";
+if (f.isProtected()) return "#";
+if (f.isPrivate()) return "-";
+return "~";
+}
+
+private static String getMethodVisibility(MethodDeclaration m) {
+if (m.isPublic()) return "+";
+if (m.isProtected()) return "#";
+if (m.isPrivate()) return "-";
+return "~";
+}
+}
+
+
+──────────────────────────────────────────
+ FILE: AbstractApiRedcapTestMockNotNull.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: AbstractApiRedcapTestMockNull.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: ApiServiceIntegrationTest.java
+──────────────────────────────────────────
+
+Test di integrazione reale con REDCap
+ATTENZIONE: serve un token valido e accesso al server REDCap
+
+
+
+──────────────────────────────────────────
+ FILE: ApiServiceTestMock.java
+──────────────────────────────────────────
+
+Test JUnit 5 per ApiService
+
+
+
+──────────────────────────────────────────
+ FILE: ControllerUtilsMethodTest.java
+──────────────────────────────────────────
+
+Test unitari per i metodi di supporto (privati) di {@link ControllerUtilsMethod}, invocati
+tramite reflection: estrazione dei commenti Javadoc dai sorgenti ({@code scanFolderForDocs}),
+esclusione delle cartelle "uml", e parsing della dimensione del font dallo stile CSS
+({@code getFontSize}). Non vengono mai creati/mostrati {@link javafx.stage.Stage}, quindi
+i test non richiedono un display e non bloccano l'esecuzione.
+
+Prima riga di documentazione.
+Seconda riga di documentazione.
+
+Questo commento NON deve comparire nell'output.
+
+
+
+──────────────────────────────────────────
+ FILE: ProgressDialogFactoryTest.java
+──────────────────────────────────────────
+
+Test unitari per {@link ProgressDialogFactory}. La finestra NON viene mai mostrata
+({@code show()}/{@code showAndWait()} non vengono invocati), quindi i test non
+bloccano l'esecuzione; la creazione dei componenti JavaFX ({@code Stage}, ecc.) viene
+però eseguita sul thread dell'applicazione FX tramite {@link Platform#runLater}, come
+richiesto dal toolkit, per poter girare anche con l'esecuzione parallela dei test.
+
+private <T> T onFxThread(java.util.function.Supplier<T> action) throws InterruptedException {
+AtomicReference<T> result = new AtomicReference<>();
+CountDownLatch latch = new CountDownLatch(1);
+Platform.runLater(() -> {
+try {
+result.set(action.get());
+} finally {
+latch.countDown();
+}
+});
+latch.await(5, TimeUnit.SECONDS);
+return result.get();
+}
+
+@Test
+void createProgressDialog_restituisceUnoStageModaleConLabelEProgressBar() throws InterruptedException {
+ProgressDialogFactory factory = new ProgressDialogFactory();
+
+Stage dialog = onFxThread(factory::createProgressDialog);
+
+assertNotNull(dialog, "Il dialog non deve essere null");
+assertEquals(Modality.APPLICATION_MODAL, dialog.getModality());
+assertEquals("Elaborazione in corso...", dialog.getTitle());
+
+Scene scene = dialog.getScene();
+assertNotNull(scene);
+assertTrue(scene.getRoot() instanceof GridPane);
+
+GridPane grid = (GridPane) scene.getRoot();
+assertEquals(2, grid.getChildren().size());
+assertTrue(grid.getChildren().get(0) instanceof Label);
+assertTrue(grid.getChildren().get(1) instanceof ProgressBar);
+}
+
+@Test
+void getProgressBar_restituisceLaStessaProgressBarDelDialog() throws InterruptedException {
+ProgressDialogFactory factory = new ProgressDialogFactory();
+
+ProgressBar bar = onFxThread(() -> {
+Stage dialog = factory.createProgressDialog();
+return factory.getProgressBar(dialog);
+});
+
+assertNotNull(bar);
+assertFalse(bar.progressProperty().isBound());
+}
+}
+
+
+──────────────────────────────────────────
+ FILE: RunnerDispatcherTest.java
+──────────────────────────────────────────
+
+Test unitari per {@link RunnerDispatcher}: verifica che, in base al tipo di controller
+passato, venga invocato il metodo corretto di {@link RunnerService} (mockato con Mockito),
+con il corretto avanzamento della progress bar, e che un controller non riconosciuto
+produca un {@link TabResult} di errore senza interagire con il servizio.
+
+
+
+──────────────────────────────────────────
+ FILE: TestEotEosController.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: TestQoLController.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: TestStandardController.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: FullProcessTest.java
+──────────────────────────────────────────
+
+La classe FullProcessTest testa il processo di formazione dei dati degli oggetti REDCap nei vari TAB
+bypassando la GUI
+@param <AbstractInstrument>
+
+
+
+──────────────────────────────────────────
+ FILE: RunnerServiceTest.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: RunnerServiceUtilsTest.java
+──────────────────────────────────────────
+
+@param existingProjInsts
+@param addingProjInsts
+@throws Exception
+
+
+
+──────────────────────────────────────────
+ FILE: VersionUtilTest.java
+──────────────────────────────────────────
+
+Test unitari per {@link VersionUtil}: verifica che {@link VersionUtil#getVersion()}
+restituisca sempre un valore non nullo e non vuoto, sia quando il file
+{@code pom.properties} è presente nel classpath (jar pacchettizzato), sia quando è
+assente (esecuzione da IDE/test, in cui ci si aspetta il valore di default {@code "dev"}).
+
+
+
+──────────────────────────────────────────
+ FILE: BranchingLogicRefactoringTest.java
+──────────────────────────────────────────
+
+Test per verificare che la branching_logic venga correttamente spostata
+nel field_annotation quando contiene variabili non disponibili nel progetto
+(validazione basata sull'ESISTENZA delle variabili, vedi {@link mi.istitutotumori.e_crf.utils.BranchingLogicValidator}).
+<p>
+Per la validazione della SINTASSI grammaticale di una branching_logic
+(parentesi, operatori and/or/not, operatori di confronto, funzioni come
+datediff, ecc.) vedere invece
+{@code mi.istitutotumori.e_crf.utils.BranchingLogicSyntaxValidatorTest}.
+
+
+
+──────────────────────────────────────────
+ FILE: BranchingLogicValidatorProjectTest.java
+──────────────────────────────────────────
+
+Test di integrazione per {@link BranchingLogicValidator#validateProject(List)}:
+verifica che, a livello di intero progetto, la branching_logic bloccante
+(variabile non esistente) venga spostata nel field_annotation e riportata
+nel report restituito.
+
+
+
+──────────────────────────────────────────
+ FILE: CriteriaInstrumentTest.java
+──────────────────────────────────────────
+
+Test di {@link CriteriaInstrument} e del relativo caso nella {@link InstrumentFactory}.
+<p>
+I test "API" recuperano i dati reali dall'export record REDCap (record 10,
+survey di esclusione e di inclusione) e richiedono quindi connessione al server.
+I test "offline" usano JSON statici e coprono i casi limite.
+<p>
+Il test {@link #exportProvaCriteriaCsv()} salva il CSV dei metadati in
+{@code <user.home>/Desktop/OutPutREDCap/provaCriteria.csv}, come per i progetti interi.
+
+private static JsonNode apiExport;
+
+
+Recupera da REDCap i due export (esclusione e inclusione) e li unisce in un unico array.
+Il risultato è messo in cache per evitare chiamate ripetute.
+
+Esporta il CSV dei metadati dello strumento "Criteria" nello stesso formato
+dei progetti interi (con il Record ID come primo instrument).
+
+
+
+──────────────────────────────────────────
+ FILE: InitInstrumentTest.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: InstrumentListTest.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: LabInstrumentTest.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: TestConstData.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: TestWorkingDataBuilder.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: LoadCsvTest.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: StandardInstrumentTest.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: TestBuildOfConfigurationLabData.java
+──────────────────────────────────────────
+
+@throws IOException
+
+
+
+
+──────────────────────────────────────────
+ FILE: TestLabInstrumentNew.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: BranchingLogicSyntaxValidatorTest.java
+──────────────────────────────────────────
+
+Test della SINTASSI (grammatica) delle espressioni {@code branching_logic}.
+<p>
+A differenza di {@code BranchingLogicRefactoringTest}/{@code BranchingLogicValidatorProjectTest}
+(che verificano solo l'esistenza delle variabili nel progetto), qui si valida la
+correttezza formale dell'espressione: parentesi bilanciate, operatori logici
+({@code and}/{@code or}/{@code not}), operatori di confronto, riferimenti a
+campo/evento validi e chiamate a funzione (es. {@code datediff}).
+
+
+
+──────────────────────────────────────────
+ FILE: BranchingLogicValidatorTest.java
+──────────────────────────────────────────
+
+NOTA: questa classe manipola la system property globale JVM {@code "user.dir"} per
+simulare diverse working directory. Essendo {@code user.dir} uno stato condiviso a
+livello di JVM, la classe è annotata con {@link Isolated}: JUnit 5, con l'esecuzione
+parallela delle classi abilitata (vedi {@code junit-platform.properties}), la eseguirà
+da sola, senza sovrapposizioni con altri test che leggono file da working directory
+relative, evitando interferenze/flakiness.
+
+Test: legge il file non_blocking_vars.json dalla cartella file_di_servizio
+durante il build (copiato in target/file_di_servizio).
+Questo test simula il caricamento dalla working directory di deployment.
+
+Test: legge il file non_blocking_vars.csv dalla cartella file_di_servizio
+durante il build (copiato in target/file_di_servizio).
+
+Test: parsing generico di un array JSON in-memory
+
+Test: parsing generico di CSV in-memory
+
+Test: quando file_di_servizio contiene JSON, questo ha priorità massima.
+
+Test: file CSV in file_di_servizio ha priorità.
+
+Test: se file_di_servizio non ha file, cerca nella root.
+
+Test: quando working dir è vuota, il caricamento dovrebbe usare il fallback.
+Questo test verifica il comportamento quando nessun file esterno è disponibile.
+
+
+
+──────────────────────────────────────────
+ FILE: DeserializeInst2CsvTest.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: TestBranchingLogicValidator.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: TestJsonUtils.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: TestSerial_DeSerial.java
+──────────────────────────────────────────
+
+Applico SERIALIZZAZIONE - DESERIALIZZAZIONE all'andata; verifico il buon
+esito di DE-SERIALIZZAZIONE - SERIALIZZAZIONE al ritorno
+
+@throws Exception
+
+ORA INSERISCO la costruzione di un PROGETTO con tutti gli INSTRUMENTS e poi SERIALIZZO ED INVIO
+*
+@throws Exception
+
+
+
+──────────────────────────────────────────
+ FILE: YamlConfigTest.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: TddBetterSolution.java
+──────────────────────────────────────────
+
+Esporta i record di più form delle survey (stesso record_id), li unisce in un unico
+record e lo importa nel progetto REDCap di destinazione.
+<p>
+Flusso:
+<ol>
+<li>export del record per ogni form in {@link #SURVEY_FORM} e merge
+(via {@link #buildCombinedRecord(String)});</li>
+<li>merge: i campi di tutti i form finiscono nello stesso oggetto; il record_id è
+quello richiesto; viene aggiunto il marker {@link #COMBINED_FORM} =
+{@link #COMBINED_DESCRIPTION};</li>
+<li>import del record unico nel progetto {@link #PROGETTO_DESTINAZIONE}
+(via {@link #importRecord(ObjectNode)}).</li>
+</ol>
+I test di logica pura non richiedono REDCap. I test "reali" chiamano REDCap:
+l'import scrive dati reali nel progetto di destinazione.
+
+//static final String RECORD_ID = "default";
+static final String RECORD_ID = "4it3YNYNY";
+
+static final String PROGETTO_DESTINAZIONE = "testGian_2";
+
+static final String COMBINED_DESCRIPTION = "Survey Record";
+
+static ObjectMapper mapper = new ObjectMapper();
+
+
+Crea un record di esempio con i campi indicati (coppie chiave, valore).
+@param keyValue coppie chiave, valore
+@return record di esempio
+
+Export di ogni form in {@link #SURVEY_FORM} e merge dei risultati.
+@param recordId record_id da esportare
+@return record unico combinato
+@throws IOException in caso di errore di export da REDCap
+
+Unisce più record (uno per form) in un unico oggetto.
+<ul>
+<li>{@code record_id} è sempre quello richiesto;</li>
+<li>i record {@code null} o non oggetto vengono ignorati;</li>
+<li>in caso di campi duplicati con valori diversi vince l'ultimo form (con avviso);</li>
+<li>viene aggiunto il marker {@link #COMBINED_FORM} = {@link #COMBINED_DESCRIPTION}.</li>
+</ul>
+@param recordId record_id del record unico
+@param records record dei singoli form
+@return oggetto unico con i campi di tutti i form
+
+Indica se il record contiene dati oltre a {@code record_id} e al marker del form combinato.
+@param record record combinato
+@return true se ci sono dati delle survey
+
+Serializza il record come array JSON (formato richiesto dall'import REDCap).
+@param record record da importare
+@return payload JSON, es. {@code [{...}]}
+@throws JsonProcessingException in caso di errore di serializzazione
+
+Nomi dei campi (field_name) definiti nel data dictionary del progetto.
+@param token token API del progetto
+@return insieme dei nomi dei campi
+@throws IOException in caso di errore di lettura dei metadata da REDCap
+
+Copia nel nuovo record solo i campi ammessi (sempre {@code record_id}).
+I campi esclusi (es. {@code *_complete} dei form sorgente o il marker
+{@link #COMBINED_FORM} se non esiste nel progetto) vengono segnalati in console.
+@param record record da filtrare
+@param allowed nomi dei campi presenti nel progetto di destinazione
+@return record contenente solo i campi ammessi
+
+Importa il record nel progetto {@link #PROGETTO_DESTINAZIONE}, includendo solo i campi
+esistenti nel progetto di destinazione.
+@param record record da importare
+@return risposta REDCap
+@throws IOException in caso di errore HTTP o di risposta REDCap con errore
+
+
+
+──────────────────────────────────────────
+ FILE: TddBuildInstConsensoFromSurvey.java
+──────────────────────────────────────────
+
+private static final String SURVEY_FORM = "survey_introduzione";
+
+
+private static final String PROGETTO_DESTINAZIONE = "testGian_2";
+
+/**
+Campi del record che compongono la stringa di controllo, nell'ordine indicato:
+il valore di ciascuno diventa una cifra della stringa (es. "111").
+
+Formato di field_note valido: una o più triplette di 3 cifre separate da virgola,
+con parentesi tonde opzionali. Es.: "(123, 234)", "011", "(001,110)".
+Le note che non rispettano il formato (testo libero) non partecipano al match.
+
+Costruisce la stringa di controllo concatenando i valori dei campi
+{@link #CAMPI_CONTROLLO} del record (es. tipo_studio=1, lingua=1, consenso=1 -> "111").
+
+@param record JsonNode restituito da {@code ApiService.getSurveyRecord}
+@return stringa di cifre, una per campo, nell'ordine di {@link #CAMPI_CONTROLLO}
+@throws IllegalStateException se un campo manca o non contiene una singola cifra
+
+Verifica se una singola tripletta (es. "011") corrisponde alla stringa di controllo.
+Ogni posizione deve essere uguale alla cifra di controllo, oppure essere {@code 0}
+(jolly: vale per qualsiasi cifra). Es.: "011" corrisponde a "111", "001" a "101".
+
+@param tripletta tripletta di 3 cifre presa da field_note
+@param controllo stringa di controllo di 3 cifre
+@return {@code true} se tutte le posizioni corrispondono
+
+Verifica se il valore di field_note corrisponde alla stringa di controllo.
+Il field è selezionato se ALMENO UNA delle triplette della lista corrisponde.
+
+@param fieldNote valore di field_note (può essere {@code null})
+@param controllo stringa di controllo di 3 cifre
+@return {@code true} se la nota è in formato valido e una tripletta corrisponde
+
+Filtra i metadata (data dictionary) tenendo solo i field il cui field_note
+corrisponde alla stringa di controllo. I field vengono restituiti come nei metadata
+originali, nello stesso ordine.
+
+@param metadata array JsonNode dei metadata REDCap
+@param controllo stringa di controllo di 3 cifre
+@return lista dei field con match positivo
+
+Costruisce il data dictionary del nuovo progetto come array JSON dei field selezionati.
+REDCap non consente di creare un progetto tramite API: questo JSON può essere importato
+(ApiService.setMetadata) in un progetto vuoto già esistente.
+
+@param selezionati field con match positivo
+@return ArrayNode pronto per l'import dei metadata
+
+Imposta {@code branching_logic} a stringa vuota su tutti i field del progetto.
+Lavora su copie dei field, senza modificare i metadata originali.
+Fa la stessa cosa per {@code field_note}, che non deve essere importata nel nuovo progetto.
+
+@param progetto array dei field del progetto (aggiornato in place)
+
+Costruisce un {@link InstrumentsProj} raggruppando i field selezionati per form_name
+(uno {@code StandardInstrument} per ogni form, nell'ordine di comparsa).
+
+@param selezionati field con match positivo
+@return InstrumentsProj pronto per essere stampato con System.out.println
+@throws Exception in caso di errore nella costruzione degli instrument
+
+Flusso completo:
+1. legge il record e costruisce la stringa di controllo (es. "111");
+2. estrae i metadata dell'instrument consenso_3 dal progetto TEST_Tools;
+3. seleziona i field il cui field_note corrisponde alla stringa di controllo;
+4. salva il data dictionary del nuovo progetto in target/tdd;
+5. serializza il data dictionary e lo importa via API in testGian_2.
+
+Test offline (senza chiamate REDCap) della logica di match, con i casi della specifica
+e con le note reali presenti in consenso_3.
+
+
+
+──────────────────────────────────────────
+ FILE: TddErrorNFFQ.java
+──────────────────────────────────────────
+
+ERRORE da verificare:
+non rispetta i ritorni a capo
+
+
+
+──────────────────────────────────────────
+ FILE: TddErrorSolveInclusionOtherIos.java
+──────────────────────────────────────────
+
+ERRORE da verificare:
+presenza di un carattere <b>"?"</b> al posto di uno <b>spazio</b>, nella deserializzazione, in questa sottostringa
+del field <i>"field_label"</i> -> <b><\p style="text-align: center;"> <\/p></b>
+
+
+
+──────────────────────────────────────────
+ FILE: TddErrorSolvePIL.java
+──────────────────────────────────────────
+
+Uso il paradigma TDD per la risoluzione del malfunzionamento nella creazione dell'instrument <b>PIL</b>.
+Questo è un esempio di testo errato:
+
+LO SCOPO DELLA VITA (PIL)
+?
+Per ciascuna delle seguenti affermazioni indica con il cursore il numero che le sembra corrispondere il pi? esattamente alla sua situazione.?
+
+
+
+
+──────────────────────────────────────────
+ FILE: TddFoodDiary.java
+──────────────────────────────────────────
+
+Uso il paradigma TDD per la risoluzione del malfunzionamento nella creazione dell'instrument <b>Ermedas</b>.
+Questo è un esempio di testo errato:
+
+
+
+
+──────────────────────────────────────────
+ FILE: TddImportConfig.java
+──────────────────────────────────────────
+
+Costruisce l'instrument "configurationFromSurvey" a partire dalle chiavi del record
+esportato dalle survey e lo importa nel progetto di destinazione.
+<p>
+Flusso:
+<ol>
+<li>export del record ({@link #recordId()}) dai form {@link #sourceForms()} (config.yml);</li>
+<li>le chiavi del record (escluse quelle {@code *_complete}) diventano i {@code field_name};</li>
+<li>ogni field: {@code form_name=configurationFromSurvey}, {@code field_type=text};</li>
+<li>import dei metadata nel progetto {@link #importProject()}.</li>
+</ol>
+I test di logica pura non richiedono REDCap; i test "reali" esportano e importano dati.
+
+Chiavi del record esportato, senza i campi di stato {@code *_complete}.
+{@code record_id} è sempre per primo (identificativo del record in REDCap).
+@param record record esportato
+@return elenco ordinato dei nomi dei campi
+
+Metadata (data dictionary) dell'instrument: un field per chiave, tipo text.
+@param keys nomi dei field
+@param form nome dell'instrument
+@return array JSON con i field
+
+Export del record dal progetto "Survey eCRF" (token usato da ApiRecord per le survey),
+con i form di config.yml in un'unica chiamata.
+
+
+
+──────────────────────────────────────────
+ FILE: TddSurveyExCriteria.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: TddSurveyIncCriteria.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: TddSurveyStrumenti.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: TddSurveyVariabili.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: TddUpdateLab.java
+──────────────────────────────────────────
+
+
+
+──────────────────────────────────────────
+ FILE: TddUserRights.java
+──────────────────────────────────────────
+
+1.	scaricare gli "user-roles" dal progetto standard -> "eCRF tools  PID 383"
+2.	cancellare gli "unique_role_name" mettendo una stringa vuota"" -> verranno assegnati nuovi dal nuovo progetto
+3.	devo svuotare gli array con l'elenco dei "forms" e "forms_export" (non si sa ancora quali saranno gli INSTRUMENTS)
+
+@throws Exception
+
+metodo (test) che valuta la differenza tra 2 JsonNode dei dati user-role
+fa la differenza e mantiene quelli rpesenti nel progetto "reale"
+###   o_r   ###          JsonNode del progetto eCRF tools degli strumenti standard
+###  actualProjData  ### JsonNode del progetto eCRF di ricerca "REALE"
+
+@throws Exception
+
+
+
+──────────────────────────────────────────
+ FILE: TestBuildOfConfigurationLabData.java
+──────────────────────────────────────────
+
+@throws IOException
+
+
+
+
+──────────────────────────────────────────
+ FILE: TestBuildProjFromSurvey.java
+──────────────────────────────────────────
+
+Filtra i metadata in base al nome del form.
+
+Estrae i nomi degli instrument QoL.
+
+Estrae i nomi degli instrument STD selezionati.
+
+Crea gli instrument e raccoglie quelli problematici.
+
+Un instrument viene considerato problematico se:
+- non sono stati trovati i relativi metadata;
+- non viene creato;
+- la lista dei campi è null oppure vuota.
+
+Il controllo finale viene effettuato nel singolo test.
+@throws Exception
+
+Stampa tutti gli instrument problematici e verifica
+che la lista sia vuota.
+
+
+
+──────────────────────────────────────────
+ FILE: TestConcomitantMedChar.java
+──────────────────────────────────────────
+
+Test per verificare la corretta gestione del carattere "°"
+nel campo "indication_ae_specify" dell'Instrument "concomitant_medications".
+
+
+
+──────────────────────────────────────────
+ FILE: TestLabInstrumentNew.java
+──────────────────────────────────────────
+
+
+

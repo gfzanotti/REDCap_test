@@ -1,0 +1,371 @@
+/* =====================================================
+   dark.css  -  
+   Ridefinisce solo le variabili: nessuna regola duplicata.
+   Stessa struttura e stessi nomi di variabile di style.css
+   (sezione VARIABILI): cambiano solo i colori.
+   
+   MAPPA  OGGETTO FXML  ->  SELETTORE CSS
+   ---------------------------------------------------
+   RootLayout.fxml
+     BorderPane                    .app-root
+     MenuBar / Menu / MenuItem     .menu-bar  .menu-button  .context-menu  .menu-item
+     TabPane  #tabPane             .app-tabpane  (+ .tab  .tab-label)
+     HBox (footer)                 .app-footer
+     Button   #runButton           .run-button   (+ .button)
+     Button   #themeButton         .button
+   Lab.fxml / Standard.fxml
+     TextField                     .text-field
+     ComboBox                      .combo-box  (+ .combo-box-popup)
+       - editable (#surveyName)    .combo-box > .text-field
+     CheckBox (#userRole, #flag8)  .check-box
+     Label                         .label
+     TextArea #outputArea          .text-area
+   Solo da codice Java
+     .field-error   (validazione)  .info-label (testo secondario)
+   ===================================================== */
+   
+   /* ---------------- VARIABILI ---------------- */
+/* .root esiste anche nelle finestre popup (menu, combo): qui
+   vanno SOLO variabili e font, cosi' i popup ereditano il tema. */
+
+.root {
+    /* superfici */
+    -app-bg:            #1E2A2A;
+    -app-surface:       #263535; /* sopra background */
+    -app-border:        #3B5251;
+
+    /* testo */
+    -app-text:          #DDEFEE;
+    -app-text-muted:    #9FB3B2;
+    -app-prompt:        #7C9190;
+
+    /* acqua marina (azione principale; piu' scuro e saturo per sfondi scuri) */
+    -app-accent:         #2F8F8A;
+    -app-accent-hover:   #38A39D;
+    -app-accent-pressed: #277A76;
+    -app-accent-strong:  #5CC9C4;
+    -app-accent-text:    #F2FFFE;
+    -app-glow:           rgba(92, 201, 196, 0.45);
+
+    /* corallo (pulsante Run) */
+    -app-run:            #C4574A;
+    -app-run-hover:      #D3645A;
+    -app-run-pressed:    #A9483D;
+    -app-run-text:       #FFF1EF;
+
+    /* tab e menu */
+    -app-tab:            #2A3D3D;
+    -app-tab-bar:        #182222;
+    -app-menu:           #223131;
+    -app-menu-hover:     #2F4646;
+
+    /* validazione */
+    -app-error:          #EF9A9A;
+    -app-error-bg:       #3A2626;
+
+    /* ---- font base ---- */
+    -fx-font-family: Segoe UI, "Roboto", "San Francisco", "sans-serif";
+    -fx-font-size: 18px;               /* px sul root, niente em annidate */
+
+    /* allinea i colori di sistema Modena alla palette */
+    -fx-accent: -app-accent-strong;                 /* selezioni */
+    -fx-control-inner-background: -app-surface;
+    -fx-text-base-color: -app-text;
+
+    /* via l'alone blu di default (sostituito dai nostri bordi) */
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+
+/* ---------------- ROOT LAYOUT (BorderPane) ---------------- */
+
+.app-root {
+    -fx-background-color: -app-bg;
+    -fx-padding: 12;
+}
+
+/* ---------------- FOOTER (HBox con Run / Tema) ---------------- */
+
+.app-footer {
+    -fx-background-color: -app-bg;
+    /* separatore opzionale:
+    -fx-border-color: -app-border transparent transparent transparent;
+    -fx-border-width: 1 0 0 0; */
+}
+
+/* ---------------- LABEL / CHECKBOX (stesso font) ---------------- */
+
+.label,
+.check-box {
+    -fx-text-fill: -app-text;
+    -fx-font-size: 0.9em;
+    -fx-font-family: Monaco, "Roboto", "San Francisco", "sans-serif";
+}
+
+.info-label {
+    -fx-text-fill: -app-text-muted;
+    -fx-font-size: 0.8em;
+}
+
+/* ---------------- BUTTON ---------------- */
+
+.button {
+    -fx-background-radius: 9;
+    -fx-border-radius: 9;
+    -fx-padding: 8 20;
+    -fx-border-color: transparent;
+    -fx-background-color: -app-accent;
+    -fx-text-fill: -app-accent-text;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.05), 4, 0, 0, 2);
+}
+
+.button:hover   { -fx-background-color: -app-accent-hover; }
+.button:pressed { -fx-background-color: -app-accent-pressed; }
+
+/* bordo 1 -> 2 px con padding ridotto: il pulsante non cambia dimensione */
+.button:focused {
+    -fx-border-color: -app-accent-strong;
+    -fx-border-width: 2;
+    -fx-padding: 7 19;
+}
+
+.button:disabled {
+    -fx-opacity: 0.5;
+}
+
+/* Run (#runButton) -> corallo */
+.run-button {
+    -fx-background-color: -app-run;
+    -fx-text-fill: -app-run-text;
+}
+.run-button:hover   { -fx-background-color: -app-run-hover; }
+.run-button:pressed { -fx-background-color: -app-run-pressed; }
+
+/* ---------------- TEXT FIELD + COMBO BOX (base comune) ---------------- */
+
+.text-field,
+.combo-box {
+    -fx-background-radius: 7;
+    -fx-border-radius: 7;
+    -fx-background-color: -app-surface;
+    -fx-border-color: -app-border;
+    -fx-border-width: 1;
+    -fx-prompt-text-fill: -app-prompt;
+}
+
+.text-field {
+    -fx-padding: 7 10;
+    -fx-text-fill: -app-text;
+}
+
+.text-field:focused,
+.combo-box:focused,
+.combo-box:editable:focused {
+    -fx-border-color: -app-accent-strong;
+    -fx-effect: dropshadow(gaussian, -app-glow, 6, 0, 0, 0);
+}
+
+/* da attivare via codice in fase di validazione */
+.field-error {
+    -fx-border-color: -app-error;
+    -fx-background-color: -app-error-bg;
+}
+
+/* ---------------- COMBO BOX ---------------- */
+
+.combo-box .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: -app-text;
+}
+
+/* ComboBox editable (es. #surveyName): il TextField interno non deve
+   disegnare un secondo bordo / alone dentro il combo */
+.combo-box > .text-field,
+.combo-box > .text-field:focused {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-effect: none;
+}
+
+.combo-box .arrow-button {
+    -fx-background-color: transparent;
+}
+.combo-box .arrow-button .arrow {
+    -fx-background-color: -app-accent-strong;
+}
+
+/* lista a tendina */
+.combo-box-popup .list-view {
+    -fx-background-color: -app-surface;
+    -fx-border-color: -app-border;
+    -fx-background-radius: 7;
+    -fx-border-radius: 7;
+}
+
+.combo-box-popup .list-cell {
+    -fx-background-color: -app-surface;
+    -fx-text-fill: -app-text;
+}
+
+.combo-box-popup .list-cell:filled:hover,
+.combo-box-popup .list-cell:filled:selected {
+    -fx-background-color: -app-menu-hover;
+    -fx-text-fill: -app-text;
+}
+
+/* ---------------- CHECK BOX (#userRole, #flag8) ---------------- */
+
+.check-box > .box {
+    -fx-background-color: -app-surface;
+    -fx-background-insets: 0;
+    -fx-background-radius: 5;
+    -fx-border-color: -app-border;
+    -fx-border-width: 1;
+    -fx-border-radius: 5;
+}
+
+.check-box:hover > .box {
+    -fx-border-color: -app-accent-strong;
+}
+
+.check-box:focused > .box {
+    -fx-border-color: -app-accent-strong;
+    -fx-effect: dropshadow(gaussian, -app-glow, 6, 0, 0, 0);
+}
+
+.check-box:selected > .box {
+    -fx-background-color: -app-accent;
+    -fx-border-color: -app-accent-strong;
+}
+
+/* segno di spunta */
+/*
+.check-box > .box > .mark {
+    -fx-background-color: -app-accent-text;
+    -fx-background-insets: 0;
+}
+*/
+
+.check-box:disabled {
+    -fx-opacity: 0.5;
+}
+
+/* ---------------- TEXT AREA (#outputArea) ---------------- */
+/* Nota: Lab.fxml / Standard.fxml impostano font e dimensione con
+   style="..." inline, che ha priorita' sul CSS: font-family e
+   font-size qui sotto vengono quindi sovrascritti. */
+
+.text-area {
+    -fx-background-color: -app-border, -app-surface;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 7, 6;
+    -fx-font-family: "Consolas", "Menlo", monospace;
+    -fx-font-size: 13px;
+    -fx-text-fill: -app-text;
+}
+
+.text-area .content {
+    -fx-background-color: -app-surface;
+    -fx-background-radius: 6;
+}
+
+.text-area:focused {
+    -fx-background-color: -app-accent-strong, -app-surface;
+}
+
+/* ---------------- SCROLLBAR ---------------- */
+
+.scroll-bar {
+    -fx-background-color: transparent;
+}
+.scroll-bar .thumb {
+    -fx-background-color: -app-border;
+    -fx-background-radius: 6;
+}
+.scroll-bar .thumb:hover {
+    -fx-background-color: -app-accent-strong;
+}
+.scroll-bar .increment-button,
+.scroll-bar .decrement-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+.scroll-bar .increment-arrow,
+.scroll-bar .decrement-arrow {
+    -fx-shape: " ";
+    -fx-padding: 0;
+}
+
+/* ---------------- TAB PANE (#tabPane) ---------------- */
+
+.app-tabpane {
+    -fx-open-tab-animation: NONE;
+    -fx-close-tab-animation: NONE;
+}
+
+/* barra dietro le tab */
+.app-tabpane > .tab-header-area > .tab-header-background {
+    -fx-background-color: -app-tab-bar;
+}
+
+.app-tabpane > .tab-header-area > .headers-region > .tab {
+    -fx-padding: 8 14;
+    -fx-background-insets: 0;
+    -fx-background-color: -app-tab;
+    -fx-background-radius: 6 6 0 0;
+}
+
+.app-tabpane > .tab-header-area > .headers-region > .tab:selected {
+    -fx-background-color: -app-accent;
+    -fx-border-color: transparent transparent -app-accent-strong transparent;
+    -fx-border-width: 0 0 3 0;
+}
+
+.app-tabpane .tab .tab-label {
+    -fx-text-fill: -app-text;
+}
+.app-tabpane .tab:selected .tab-label {
+    -fx-text-fill: -app-accent-text;
+    -fx-font-weight: bold;
+}
+
+/* ---------------- MENU BAR (File / Help) ---------------- */
+
+.menu-bar {
+    -fx-background-color: -app-menu;
+    -fx-padding: 5 20 5;
+}
+
+.menu-bar .menu-button .label {
+    -fx-text-fill: -app-text;
+    -fx-font-size: 0.8em;
+}
+
+.menu-bar .menu-button:hover,
+.menu-bar .menu-button:showing,
+.menu-bar .menu-button:focused {
+    -fx-background-color: -app-menu-hover;
+}
+
+/* ---------------- MENU A TENDINA (popup) ---------------- */
+/* Le voci stanno in una finestra popup separata: NON sono figlie di
+   .menu-bar, quindi vanno selezionate partendo da .context-menu */
+
+.context-menu {
+    -fx-background-color: -app-menu;
+    -fx-background-insets: 0;
+    -fx-border-color: -app-border;
+}
+
+.context-menu .menu-item .label {
+    -fx-text-fill: -app-text;
+    -fx-font-size: 0.8em;
+}
+
+.context-menu .menu-item:focused,
+.context-menu .menu-item:hover,
+.context-menu .menu:hover,
+.context-menu .menu:showing {
+    -fx-background-color: -app-menu-hover;
+}

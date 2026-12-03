@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<title>e_crf — Manuale Utente</title>
+<style>
+  :root{
+    --bg:#FAFAFF; --card:#FFFFFF; --primary:#2A4158; --accent:#96B9FF;
+    --accent-soft:#E8F1FF; --green:#2D4A2A; --green-soft:#CDEAC0;
+    --border:#DDE3F0; --muted:#6C6F7F;
+  }
+  html.dark{
+    --bg:#1b1d22; --card:#242731; --primary:#e8ecf5; --accent:#5b8dee;
+    --accent-soft:#2b3550; --green:#bfe6b0; --green-soft:#2f4a33;
+    --border:#333848; --muted:#a7adbd;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; padding:0 0 60px 0; background:var(--bg); color:var(--primary);
+    font-family:"Segoe UI","San Francisco","Roboto",sans-serif; line-height:1.6;
+    font-size:17px;
+    transition:background .2s ease,color .2s ease;
+  }
+  header.hero{
+    background:linear-gradient(135deg,var(--accent-soft),var(--green-soft));
+    padding:36px 48px; border-bottom:1px solid var(--border);
+  }
+  header.hero h1{display:block; margin:0 0 6px 0; font-size:30px; font-weight:700; line-height:1.25; color:var(--primary);}
+  header.hero p{margin:0; color:var(--muted); font-size:16px;}
+  nav.toc{
+    margin:24px 48px; padding:18px 22px; background:var(--card);
+    border:1px solid var(--border); border-radius:12px;
+    box-shadow:0 2px 8px rgba(0,0,0,.05);
+  }
+  nav.toc h2{margin-top:0; font-size:16px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted);}
+  nav.toc ul{columns:2; list-style:none; padding:0; margin:0;}
+  nav.toc li{margin:6px 0;}
+  nav.toc a{color:var(--accent); text-decoration:none; font-size:16px;}
+  nav.toc a:hover{text-decoration:underline;}
+  main{padding:0 48px;}
+  section{
+    background:var(--card); border:1px solid var(--border); border-radius:14px;
+    padding:22px 26px; margin:18px 0; box-shadow:0 2px 10px rgba(0,0,0,.04);
+  }
+  section h2{margin-top:0; display:flex; align-items:center; gap:10px; font-size:21px;}
+  section h2 .badge{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:30px; height:30px; border-radius:50%; background:var(--accent-soft);
+    color:var(--primary); font-size:15px; flex:0 0 auto;
+  }
+  section h3{font-size:17px; margin-bottom:6px;}
+  code, kbd{
+    background:var(--accent-soft); padding:2px 6px; border-radius:6px;
+    font-family:Consolas,monospace; font-size:15px;
+  }
+  .tip{
+    border-left:4px solid var(--green); background:var(--green-soft);
+    padding:12px 16px; border-radius:8px; margin:12px 0; font-size:16px;
+  }
+  .warn{
+    border-left:4px solid #e0a23e; background:#fff3dc; border-radius:8px;
+    padding:12px 16px; margin:12px 0; font-size:16px; color:#5a4210;
+  }
+  html.dark .warn{background:#443a20; color:#f0d9a6;}
+  table{border-collapse:collapse; width:100%; margin:10px 0; font-size:16px;}
+  th,td{border:1px solid var(--border); padding:8px 12px; text-align:left; vertical-align:top;}
+  th{background:var(--accent-soft);}
+  footer{text-align:center; color:var(--muted); font-size:13px; margin-top:30px;}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <h1>e_crf — Manuale Utente</h1>
+  <p>Guida all'uso dell'applicazione per la costruzione automatica degli Instrument REDCap
+     (Lab Data e Standard da Survey).</p>
+</header>
+
+<nav class="toc">
+  <h2>Indice</h2>
+  <ul>
+    <li><a href="#panoramica">1. Panoramica dell'applicazione</a></li>
+    <li><a href="#tab-lab">2. Tab "Lab Data"</a></li>
+    <li><a href="#tab-standard">3. Tab "Standard (da Survey)"</a></li>
+    <li><a href="#run">4. Esecuzione (Run) e riepilogo</a></li>
+    <li><a href="#output">5. Output: file CSV e API</a></li>
+    <li><a href="#config">6. Configurazione (config.yml)</a></li>
+    <li><a href="#regole">7. Regole automatiche</a></li>
+    <li><a href="#temi">8. Temi grafici (Light/Dark)</a></li>
+    <li><a href="#help">9. Help e documentazione tecnica</a></li>
+    <li><a href="#errori">10. Risoluzione problemi comuni</a></li>
+    <li><a href="#faq">11. FAQ</a></li>
+  </ul>
+</nav>
+
+<main>
+
+<section id="panoramica">
+  <h2><span class="badge">1</span>Panoramica dell'applicazione</h2>
+  <p>
+    <b>e_crf</b> è un'applicazione desktop (JavaFX) che semplifica la creazione di Instrument REDCap
+    a partire da dati sorgente: fogli di laboratorio (record della survey di laboratorio) oppure record di una survey.
+    Genera file <code>.csv</code> conformi al Data Dictionary REDCap oppure importa direttamente i dati
+    nel progetto REDCap tramite API.
+  </p>
+  <p>La finestra principale è organizzata in:</p>
+  <ul>
+    <li>una <b>barra dei menu</b> in alto: <code>File → Exit</code> e <code>Help → Show Documentation</code>;</li>
+    <li>un'area centrale a <b>tab</b>: <i>Lab Data</i> e <i>Standard (da Survey)</i>;</li>
+    <li>una <b>barra inferiore</b> con i pulsanti <code>Refresh</code>, <code>▶ Run</code> e <code>Tema</code>.</li>
+  </ul>
+  <div class="tip">
+    Ogni tab ha un'area di output in basso, dove compare l'esito dell'elaborazione.
+  </div>
+</section>
+
+<section id="tab-lab">
+  <h2><span class="badge">2</span>Tab "Lab Data"</h2>
+  <p>Costruisce l'Instrument dei dati di laboratorio a partire dal record della survey di laboratorio
+     (<code>survey_lab_data</code>), letto dal progetto sorgente configurato in <code>config.yml</code>.</p>
+  <table>
+    <tr><th>Campo</th><th>Descrizione</th></tr>
+    <tr><td>Token new Project</td><td>Token API del progetto REDCap di <b>destinazione</b>. Se vuoto, si usa il progetto di default indicato in <code>config.yml</code>.</td></tr>
+    <tr><td>Nome della survey</td><td>Preimpostato su <code>survey_lab_data</code>.</td></tr>
+    <tr><td>ID del record</td><td>Identificativo del record da elaborare.</td></tr>
+    <tr><td>Seleziona Output</td><td><i>Salva File .csv</i> oppure <i>Importa dati con API</i> (vedi sezione 5).</td></tr>
+    <tr><td>Che tipo di progetto vuoi fare?</td><td><i>crea nuovo progetto</i>, <i>accoda a progetto esistente</i> oppure <i>UPDATE (draft project)</i>.</td></tr>
+  </table>
+  <div class="tip">
+    Con <i>UPDATE (draft project)</i> gli instrument vengono aggiornati nel progetto di destinazione
+    invece di creare un nuovo progetto.
+  </div>
+</section>
+
+<section id="tab-standard">
+  <h2><span class="badge">3</span>Tab "Standard (da Survey)"</h2>
+  <p>
+    Costruisce gli Instrument leggendo i dati da un record REDCap riferito a una survey.
+    L'elenco delle survey è letto dal progetto REDCap sorgente; quelle indicate in
+    <code>survey_NON_attive</code> (config.yml) non compaiono nel menu.
+  </p>
+  <table>
+    <tr><th>Campo</th><th>Descrizione</th></tr>
+    <tr><td>Token new Project</td><td>Token API del progetto di <b>destinazione</b>. Se vuoto, si usa <code>progetto_default</code>.</td></tr>
+    <tr><td>Nome dello strumento della survey</td><td>Survey da elaborare (menu a tendina, modificabile a mano).</td></tr>
+    <tr><td>ID del record</td><td>Obbligatorio.</td></tr>
+    <tr><td>Seleziona Output</td><td><i>Salva File .csv</i> oppure <i>Importa dati con API</i>.</td></tr>
+    <tr><td>add User Role</td><td>Copia anche i ruoli utente nel progetto di destinazione. La copia non viene eseguita sui progetti elencati in <code>progetti_protetti</code>.</td></tr>
+    <tr><td>Instruments Std/Quest</td><td>Elabora in blocco il gruppo delle survey standard/questionari. Disattiva la scelta della singola survey.</td></tr>
+    <tr><td>In/Ex Criteria</td><td>Elabora in blocco i criteri di inclusione ed esclusione (instrument <i>Criteria</i>). Disattiva la scelta della singola survey.</td></tr>
+    <tr><td>Che tipo di progetto vuoi fare?</td><td><i>crea nuovo progetto</i> oppure <i>accoda a progetto esistente</i>.</td></tr>
+  </table>
+  <div class="warn">
+    Il flag <b>NEW-2</b> è disattivato e non ha effetto.
+  </div>
+</section>
+
+<section id="run">
+  <h2><span class="badge">4</span>Esecuzione (Run) e riepilogo</h2>
+  <p>
+    Il pulsante <b>Run</b> (in basso a destra) avvia l'elaborazione del tab attualmente selezionato.
+    Durante l'operazione compare una finestra di avanzamento.
+  </p>
+  <ul>
+    <li>al termine, il risultato viene mostrato nell'<b>area di output</b> del tab;</li>
+    <li>in caso di <b>errore</b> compare un messaggio di errore dedicato.</li>
+  </ul>
+  <p>Il riepilogo può contenere le seguenti sezioni:</p>
+  <ul>
+    <li><b>VARIABILI ELIMINATE</b>: variabili scartate, ad esempio con nome più lungo di 26 caratteri;</li>
+    <li><b>DOPPIONI ELIMINATI</b>: field ripetuti tra instrument, incluso <code>record_id</code> rimosso dagli instrument diversi da quello del Record ID;</li>
+    <li><b>STRUMENTI NON ACCODATI</b>: instrument rimasti senza field, quindi non aggiunti al progetto esistente.</li>
+  </ul>
+</section>
+
+<section id="output">
+  <h2><span class="badge">5</span>Output: file CSV e API</h2>
+  <table>
+    <tr><th>Scelta</th><th>Risultato</th></tr>
+    <tr><td><i>Salva File .csv</i></td><td>Salva i file nella cartella <code>Desktop\OutPutREDCap</code> dell'utente, con la data nel nome.</td></tr>
+    <tr><td><i>Importa dati con API</i></td><td>Importa direttamente il contenuto nel progetto REDCap indicato dal token.</td></tr>
+  </table>
+  <div class="warn">
+    L'import via API modifica il progetto di destinazione. Verificare il token e il progetto
+    prima di procedere.
+  </div>
+</section>
+
+<section id="config">
+  <h2><span class="badge">6</span>Configurazione (config.yml)</h2>
+  <p>
+    Le impostazioni si trovano in <code>file_di_servizio/config.yml</code>, letto a ogni operazione:
+    una modifica è attiva alla successiva elaborazione. Il pulsante <b>Refresh</b> ricarica anche l'elenco delle survey.
+  </p>
+  <table>
+    <tr><th>Chiave</th><th>Significato</th></tr>
+    <tr><td><code>progetti_api</code></td><td>Associa un nome logico di progetto al suo token API.</td></tr>
+    <tr><td><code>redcap_api_url</code></td><td>Indirizzo dell'API REDCap (termina con <code>/api/</code>).</td></tr>
+    <tr><td><code>progetto_default</code></td><td>Progetto usato quando il campo token è vuoto.</td></tr>
+    <tr><td><code>survey_NON_attive</code></td><td>Survey da non mostrare nel menu.</td></tr>
+    <tr><td><code>progetti_protetti</code></td><td>Progetti che non ricevono i ruoli utente.</td></tr>
+    <tr><td><code>import_config_instrument</code> e <code>config_from_survey</code></td><td>Nome e lista di variabili dell'instrument di configurazione creato in modalità gruppo.</td></tr>
+  </table>
+  <div class="warn">
+    I nomi logici <code>Survey produzione</code> e <code>Tools produzione</code> sono usati dal codice: non rinominarli.
+    I token sono credenziali: non condividere il file.
+  </div>
+  <h3>Variabili non bloccanti (non_blocking_vars)</h3>
+  <p>
+    I file <code>non_blocking_vars.json</code> o <code>.csv</code> elencano le variabili da lasciare passare nelle
+    Branching Logic. Vengono cercati in <code>file_di_servizio</code>, poi nella cartella di lavoro. Sono letti
+    all'avvio: dopo una modifica occorre riavviare l'applicazione.
+  </p>
+</section>
+
+<section id="regole">
+  <h2><span class="badge">7</span>Regole automatiche</h2>
+  <ul>
+    <li><b>Record ID unico</b>: il campo <code>record_id</code> compare solo nell'instrument "Record ID", che viene aggiunto in testa se manca.</li>
+    <li><b>Doppioni</b>: i field ripetuti tra instrument diversi vengono eliminati; <code>configsurvey</code> è esaminato per ultimo e perde i doppioni.</li>
+    <li><b>Accodamento</b>: in "accoda a progetto esistente" gli instrument nuovi hanno precedenza sui field già presenti.</li>
+    <li><b>Criteri</b>: l'instrument <i>Criteria</i> contiene solo i criteri <code>ic_*</code> (inclusione) oppure <code>ec_*</code> (esclusione), con testo non vuoto.</li>
+    <li><b>Branching Logic</b>: le BL che citano field inesistenti nel progetto vengono svuotate e copiate in <i>field annotation</i>. Le smart variable (es. <code>[event-name]</code>) sono sempre accettate.</li>
+  </ul>
+</section>
+
+<section id="temi">
+  <h2><span class="badge">8</span>Temi grafici (Light/Dark)</h2>
+  <p>
+    Il pulsante <b>Tema</b> alterna l'interfaccia tra la palette chiara e quella scura.
+    Questa finestra di documentazione ha un proprio pulsante <b>Dark Mode</b>, indipendente dal tema principale.
+  </p>
+</section>
+
+<section id="help">
+  <h2><span class="badge">9</span>Help e documentazione tecnica</h2>
+  <p>
+    Questa finestra è raggiungibile da <code>Help → Show Documentation</code>. La scheda
+    "Note Tecniche (API)" riporta l'estratto dei commenti Javadoc dei sorgenti, utile per sviluppatori e manutentori.
+  </p>
+  <p>
+    Entrambe le schede offrono ricerca, zoom, stampa ed esportazione in PDF. Il PDF viene salvato in
+    <code>docs\AppDocs</code>, accanto al jar.
+  </p>
+</section>
+
+<section id="errori">
+  <h2><span class="badge">10</span>Risoluzione problemi comuni</h2>
+  <table>
+    <tr><th>Messaggio / sintomo</th><th>Causa probabile e soluzione</th></tr>
+    <tr><td>Errore durante la lettura del file YAML</td><td>Il file <code>config.yml</code> non è stato trovato oppure ha una sintassi errata (usare spazi, non tabulazioni). Avviare l'app dalla cartella principale del progetto.</td></tr>
+    <tr><td>Progetto API non trovato in config.yml</td><td>Il nome logico non corrisponde a una voce di <code>progetti_api</code>: confrontare il nome carattere per carattere.</td></tr>
+    <tr><td>Token mancante in config.yml</td><td>La voce di progetto non ha la riga <code>token:</code>.</td></tr>
+    <tr><td>Chiave mancante: import_config_instrument</td><td>Manca la chiave richiesta dalla modalità gruppo.</td></tr>
+    <tr><td>Token non valido / 403</td><td>Il token è errato o non ha i permessi necessari nel progetto REDCap.</td></tr>
+    <tr><td>Menu survey incompleto</td><td>Il nome è presente in <code>survey_NON_attive</code>, oppure la survey non esiste nel progetto sorgente.</td></tr>
+    <tr><td>Il manuale non si visualizza</td><td>Verificare che il jar sia aggiornato (ricompilare con <code>mvn clean package</code>) e consultare la console per eventuali errori.</td></tr>
+  </table>
+  <div class="tip">
+    Usare il jar generato da Maven (<code>target\e_crf-&lt;versione&gt;.jar</code>): contiene già le librerie JavaFX
+    per Windows, quindi non serve installare il JavaFX SDK né passare opzioni <code>--add-modules</code>.
+  </div>
+</section>
+
+<section id="faq">
+  <h2><span class="badge">11</span>FAQ</h2>
+  <h3>Dove trovo i file generati?</h3>
+  <p>I CSV sono nella cartella <code>Desktop\OutPutREDCap</code>. Il PDF della documentazione è in <code>docs\AppDocs</code>, accanto al jar.</p>
+  <h3>Come esporto il manuale in PDF?</h3>
+  <p>Usa il pulsante <b>Esporta PDF</b> nella barra degli strumenti di questa finestra.</p>
+  <h3>Posso modificare config.yml senza ricompilare?</h3>
+  <p>Sì. Le modifiche sono attive alla successiva operazione; con <b>Refresh</b> si ricarica anche l'elenco delle survey.</p>
+</section>
+
+</main>
+
+<footer>e_crf &copy; Istituto Tumori Milano — Manuale aggiornato al sorgente corrente.</footer>
+
+</body>
+</html>

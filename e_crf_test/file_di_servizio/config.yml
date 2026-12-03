@@ -1,0 +1,42 @@
+survey_NON_attive: # non le visualizza nel drop_down box
+  - survey_intro
+  - survey_random
+  - survey_xy
+  - survey_wz
+
+
+# Progetti REDCap e relativi token API.
+# La chiave (nome progetto) è il parametro usato nel codice per recuperare il token.
+progetti_api:
+  "Survey production":
+    token: "Ciccio95B"
+  "Tools production":
+    token: "Ciccio96B"
+
+# Progetti che NON devono ricevere i ruoli utente copiati dai tool standard
+progetti_protetti:
+  - "Survey eCRF"
+  - "eCRF tools"
+  - "eCRF demo"
+
+# Progetto usato come destinazione quando il token non è valorizzato
+progetto_default: "Ciccio96B"
+
+# RECORD usato come di default
+record_default: "default"
+
+# Endpoint REDCap API (URL stabile, NON versionata: es. https://redcap.example.edu/api/)
+# Consigliato HTTPS (vedi KB RC-API-01 §3.3 e §3.5)
+redcap_api_url: "http://ad_ognuno_il_suo.it/api/"
+
+#import_form_name: "configurationfromsurvey"  # REDCap accetta solo nomi instrument minuscoli
+import_config_instrument: "config_from_survey"  
+
+#con quali Field Name costruire INSTRUMENT di configurazione da una survey
+config_from_survey:
+  - tipo_studio
+  - versione_protocollo
+  - data_protocollo
+  - lingua
+  - pippo
+  - pluto

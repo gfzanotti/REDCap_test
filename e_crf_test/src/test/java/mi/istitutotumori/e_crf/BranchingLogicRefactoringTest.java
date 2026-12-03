@@ -5,120 +5,152 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * Test per verificare che la branching_logic venga correttamente spostata nel
- * field_annotation quando contiene variabili non disponibili nel progetto.
+ * Test per verificare che la branching_logic venga correttamente spostata
+ * nel field_annotation quando contiene variabili non disponibili nel progetto
+ * (validazione basata sull'ESISTENZA delle variabili, vedi {@link mi.istitutotumori.e_crf.utils.BranchingLogicValidator}).
+ * <p>
+ * Per la validazione della SINTASSI grammaticale di una branching_logic
+ * (parentesi, operatori and/or/not, operatori di confronto, funzioni come
+ * datediff, ecc.) vedere invece
+ * {@code mi.istitutotumori.e_crf.utils.BranchingLogicSyntaxValidatorTest}.
  */
+@DisplayName("BranchingLogicValidator: validazione basata su esistenza delle variabili")
 class BranchingLogicRefactoringTest {
 
-	@Test
-	void testBranchingLogicWithAvailableVariables() {
-		// Creiamo un field con branching logic che referenzia variabili disponibili
-		Field field = new Field.FieldBuilder().fieldName("test_field").formName("test_form").fieldType("text")
-				.branchingLogic("[lab_test] = '1' and [record_id] = '123'").build();
+    // ------------------------------------------------------------------
+    // Helper di costruzione, per ridurre la duplicazione tra i vari test
+    // ------------------------------------------------------------------
 
-		// Variabili disponibili nel progetto
-		List<String> availableVars = List.of("record_id", "lab_test", "hlt_date");
+    private static Field.FieldBuilder aField(String fieldName) {
+        return new Field.FieldBuilder()
+                .fieldName(fieldName)
+                .formName("test_form")
+                .fieldType("text");
+    }
 
-		// Validiamo la branching logic
-		Field validatedField = field.validateBranchingLogic(availableVars);
+    // ==================================================================
+    // Validazione a livello di singolo Field
+    // ==================================================================
+    @Nested
+    @DisplayName("Validazione di un singolo Field")
+    class SingleFieldValidation {
 
-		// La branching logic dovrebbe rimanere nel campo branchingLogic
-		assertEquals("[lab_test] = '1' and [record_id] = '123'", validatedField.getBranchingLogic());
-		assertEquals("", validatedField.getFieldAnnotation());
-	}
+        @Test
+        @DisplayName("branching logic con variabili tutte disponibili resta invariata")
+        void branchingLogicWithAvailableVariablesRemainsUnchanged() {
+            Field field = aField("test_field")
+                    .branchingLogic("[lab_test] = '1' and [record_id] = '123'")
+                    .build();
 
-	@Test
-	void testBranchingLogicWithMissingVariables() {
-		// Creiamo un field con branching logic che referenzia variabili NON disponibili
-		Field field = new Field.FieldBuilder().fieldName("test_field").formName("test_form").fieldType("text")
-				.branchingLogic("[missing_var1] = '1' and [record_id] = '123'").build();
+            List<String> availableVars = List.of("record_id", "lab_test", "hlt_date");
 
-		// Variabili disponibili nel progetto (missing_var1 NON è disponibile)
-		List<String> availableVars = List.of("record_id", "lab_test", "hlt_date");
+            Field validatedField = field.validateBranchingLogic(availableVars);
 
-		// Validiamo la branching logic
-		Field validatedField = field.validateBranchingLogic(availableVars);
+            assertEquals("[lab_test] = '1' and [record_id] = '123'", validatedField.getBranchingLogic());
+            assertEquals("", validatedField.getFieldAnnotation());
+        }
 
-		// La branching logic dovrebbe essere spostata nel field_annotation
-		assertEquals("", validatedField.getBranchingLogic());
-		assertTrue(validatedField.getFieldAnnotation().contains("[missing_var1] = '1' and [record_id] = '123'"));
-	}
+        @Test
+        @DisplayName("branching logic con variabili mancanti viene spostata in field_annotation")
+        void branchingLogicWithMissingVariablesIsMovedToAnnotation() {
+            Field field = aField("test_field")
+                    .branchingLogic("[missing_var1] = '1' and [record_id] = '123'")
+                    .build();
 
-	@Test
-	void testBranchingLogicWithMissingVariablesAndExistingAnnotation() {
-		// Creiamo un field con branching logic non valida E annotation già presente
-		Field field = new Field.FieldBuilder().fieldName("test_field").formName("test_form").fieldType("text")
-				.branchingLogic("[missing_var1] = '1'").fieldAnnotation("Existing annotation").build();
+            // missing_var1 NON è disponibile nel progetto
+            List<String> availableVars = List.of("record_id", "lab_test", "hlt_date");
 
-		// Variabili disponibili nel progetto
-		List<String> availableVars = List.of("record_id", "lab_test");
+            Field validatedField = field.validateBranchingLogic(availableVars);
 
-		// Validiamo la branching logic
-		Field validatedField = field.validateBranchingLogic(availableVars);
+            assertEquals("", validatedField.getBranchingLogic());
+            assertTrue(validatedField.getFieldAnnotation().contains("[missing_var1] = '1' and [record_id] = '123'"));
+        }
 
-		// La branching logic dovrebbe essere spostata nel field_annotation e mergiata
-		assertEquals("", validatedField.getBranchingLogic());
-		assertTrue(validatedField.getFieldAnnotation().contains("Existing annotation"));
-		assertTrue(validatedField.getFieldAnnotation().contains("[missing_var1] = '1'"));
-		assertTrue(validatedField.getFieldAnnotation().contains("&"));
-	}
+        @Test
+        @DisplayName("branching logic non valida viene mergiata con un'annotation preesistente")
+        void branchingLogicWithMissingVariablesMergesWithExistingAnnotation() {
+            Field field = aField("test_field")
+                    .branchingLogic("[missing_var1] = '1'")
+                    .fieldAnnotation("Existing annotation")
+                    .build();
 
-	@Test
-	void testBranchingLogicWithEventNameVariable() {
-		// La variabile "event-name" è una variabile speciale che non blocca
-		Field field = new Field.FieldBuilder().fieldName("test_field").formName("test_form").fieldType("text")
-				.branchingLogic("[event-name] = 'c1_arm_1' and [lab_test] = '1'").build();
+            List<String> availableVars = List.of("record_id", "lab_test");
 
-		// Variabili disponibili nel progetto (event-name NON è nella lista)
-		List<String> availableVars = List.of("record_id", "lab_test", "hlt_date");
+            Field validatedField = field.validateBranchingLogic(availableVars);
 
-		// Validiamo la branching logic
-		Field validatedField = field.validateBranchingLogic(availableVars);
+            assertEquals("", validatedField.getBranchingLogic());
+            assertTrue(validatedField.getFieldAnnotation().contains("Existing annotation"));
+            assertTrue(validatedField.getFieldAnnotation().contains("[missing_var1] = '1'"));
+            assertTrue(validatedField.getFieldAnnotation().contains("&"));
+        }
 
-		// La branching logic dovrebbe rimanere perché event-name è una variabile non
-		// bloccante
-		assertEquals("[event-name] = 'c1_arm_1' and [lab_test] = '1'", validatedField.getBranchingLogic());
-		assertEquals("", validatedField.getFieldAnnotation());
-	}
+        @Test
+        @DisplayName("[event-name] è una variabile speciale non bloccante")
+        void eventNameVariableIsNeverBlocking() {
+            Field field = aField("test_field")
+                    .branchingLogic("[event-name] = 'c1_arm_1' and [lab_test] = '1'")
+                    .build();
 
-	@Test
-	void testProjectLevelValidation() {
-		// Creiamo un progetto con più instruments
-		InstrumentsProjBuilder projBuilder = new InstrumentsProjBuilder();
+            // event-name NON è nella lista, ma non deve bloccare la validazione
+            List<String> availableVars = List.of("record_id", "lab_test", "hlt_date");
 
-		// Aggiungiamo un instrument con dei field
-		StandardInstrument inst = new StandardInstrument("test_instrument");
+            Field validatedField = field.validateBranchingLogic(availableVars);
 
-		Field field1 = new Field.FieldBuilder().fieldName("record_id").formName("form_1").fieldType("text").build();
+            assertEquals("[event-name] = 'c1_arm_1' and [lab_test] = '1'", validatedField.getBranchingLogic());
+            assertEquals("", validatedField.getFieldAnnotation());
+        }
+    }
 
-		Field field2 = new Field.FieldBuilder().fieldName("lab_test").formName("form_1").fieldType("yesno")
-				.branchingLogic("[record_id] = '1'") // Valido: record_id esiste
-				.build();
+    // ==================================================================
+    // Validazione a livello di intero progetto
+    // ==================================================================
+    @Nested
+    @DisplayName("Validazione a livello di progetto (InstrumentsProj)")
+    class ProjectLevelValidation {
 
-		Field field3 = new Field.FieldBuilder().fieldName("alert_field").formName("form_1").fieldType("descriptive")
-				.branchingLogic("[missing_field] = '1'") // Non valido: missing_field non esiste
-				.build();
+        @Test
+        @DisplayName("il progetto sposta selettivamente solo le branching logic bloccanti")
+        void projectValidationMovesOnlyBlockingBranchingLogic() {
+            InstrumentsProjBuilder projBuilder = new InstrumentsProjBuilder();
+            StandardInstrument inst = new StandardInstrument("test_instrument");
 
-		inst.addField(field1);
-		inst.addField(field2);
-		inst.addField(field3);
+            Field field1 = aField("record_id").build();
 
-		projBuilder.addInstrument(inst);
+            Field field2 = aField("lab_test")
+                    .fieldType("yesno")
+                    .branchingLogic("[record_id] = '1'")  // valido: record_id esiste
+                    .build();
 
-		// Costruiamo il progetto (dovrebbe validare la branching logic)
-		InstrumentsProj project = projBuilder.build();
+            Field field3 = aField("alert_field")
+                    .fieldType("descriptive")
+                    .branchingLogic("[missing_field] = '1'")  // non valido: missing_field non esiste
+                    .build();
 
-		// Verifichiamo i risultati
-		List<Field> fields = project.getInstruments().get(0).getFields();
+            inst.addField(field1);
+            inst.addField(field2);
+            inst.addField(field3);
+            projBuilder.addInstrument(inst);
 
-		// field2 dovrebbe avere branching_logic valida
-		assertEquals("[record_id] = '1'", fields.get(1).getBranchingLogic());
+            // build() NON valida più automaticamente: la validazione è centralizzata
+            // e va eseguita esplicitamente UNA SOLA VOLTA sul progetto completo,
+            // subito prima dell'invio (vedi BaseRunnerService).
+            InstrumentsProj project = projBuilder.build();
+            project.validateAllBranchingLogic();
 
-		// field3 dovrebbe avere branching_logic vuota e testo nel field_annotation
-		assertEquals("", fields.get(2).getBranchingLogic());
-		assertTrue(fields.get(2).getFieldAnnotation().contains("[missing_field] = '1'"));
-	}
+            List<Field> fields = project.getInstruments().get(0).getFields();
+
+            assertEquals("[record_id] = '1'", fields.get(1).getBranchingLogic(),
+                    "field2 dovrebbe mantenere la branching_logic valida");
+
+            assertEquals("", fields.get(2).getBranchingLogic(),
+                    "field3 dovrebbe avere branching_logic vuota dopo lo spostamento");
+            assertTrue(fields.get(2).getFieldAnnotation().contains("[missing_field] = '1'"),
+                    "field3 dovrebbe riportare la logica originale nel field_annotation");
+        }
+    }
 }

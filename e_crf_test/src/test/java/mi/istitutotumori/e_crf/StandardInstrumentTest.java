@@ -21,7 +21,7 @@ class StandardInstrumentTest {
 
 	StandardInstrument inst;
 
-	StandardInstrumentTest() {
+	StandardInstrumentTest(){
 		inst = new StandardInstrument("provaTest");
 		testLog.info("OK");
 	}
@@ -48,12 +48,36 @@ class StandardInstrumentTest {
 
 	}
 
+//	@Test
+//	void testBuilderFromApiData() throws IOException {
+//		String value = "visit";
+//		JsonNode jsonNode = (JsonNode)new ApiService().getMetadata("781E92420D016967D65D59465FF0699E", "json", "json",
+//				  null, value);
+//		inst = new StandardInstrument(value, jsonNode);
+//		for (Field f : inst.getFields()) {
+//			if (f.getFieldName().equals("alert_v3")) {testLog.info(f.getBranchingLogic()+"\n");}
+//			//testLog.info("Branching Logic");
+//			//testLog.info(f.getBranchingLogic()+"\n");
+//		}
+//
+//		assertEquals(value, inst.getName());
+//		// testLog.info("Standard Instrument");
+//		// testLog.info(inst.toString()+"\n");
+//
+//		//String jsonDaInviare = RedcapConverter.convertToJson(inst.getFields());
+//
+//		List<List<String>> obj2Send =  DeserializeInst2Csv.fromFieldsToCSV(inst, null);
+//		DeserializeInst2Csv.writeFileCsv(obj2Send, "C:\\Users\\zanottigianfranco\\Desktop\\OutPutREDCap\\ciccio.csv");
+//		String csvDaInviare = DeserializeInst2Csv.strCsv(obj2Send);
+//		String esito = api.setMetadata("906421F3784175DD0391DA7EEC5BC975", "csv", csvDaInviare);
+//		System.out.println(esito);
+//
+//	}
 
 	@Test
 	void testInstTypeObject() throws IOException {
 		String value = "visit";
-		JsonNode jsonNode = (JsonNode) ApiService.getMetadata("...", "json", "json", null,
-				value);
+		JsonNode jsonNode = (JsonNode)ApiService.getMetadata("781E92420D016967D65D59465FF0699E", "json", "json", null, value);
 		inst = new StandardInstrument(value, jsonNode);
 		System.out.println(inst.getField("phys_exam_performed").getClass().getName());
 
